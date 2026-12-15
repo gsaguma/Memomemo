@@ -44,6 +44,7 @@
             --c-danger: #EF4444;
         }
         .dark {
+            color-scheme: dark;
             --bg-surface: #0f172a;
             --bg-surface-alt: #1e293b;
             --text-body: #f8fafc;
@@ -69,9 +70,10 @@
         .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
         .custom-scrollbar::-webkit-scrollbar-thumb { background: var(--border-default); border-radius: 4px; }
         .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: var(--color-primary); }
-        .dark .bg-primary.text-white { color: var(--text-on-primary); }
-        .dark .bg-navy.text-white { color: #0f172a; }
+        .dark .bg-primary.text-white, .dark .bg-navy.text-white { color: var(--text-on-primary); }
+        button.bg-primary:enabled:hover { background-color: var(--color-primary-hover); }
     </style>
+    <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
             darkMode: 'class',
@@ -101,7 +103,6 @@
             }
         }
     </script>
-    <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" crossorigin="anonymous"></script>
 </head>
 <body class="bg-bg-body text-body min-h-screen flex flex-col font-sans transition-colors duration-200 pb-36 md:pb-0">

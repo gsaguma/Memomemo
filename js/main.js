@@ -21,6 +21,13 @@ import { initMetaController } from './metaController.js';
 import { initAlignController, resetAlignment, handleAlignRowAction } from './alignController.js';
 import { initQaController, clearQaState as resetQa, refreshQaFileInfo } from './qaController.js';
 
+function applyTheme(dark) {
+    document.documentElement.classList.toggle('dark', dark);
+    els.darkModeSun.classList.toggle('hidden', !dark);
+    els.darkModeMoon.classList.toggle('hidden', dark);
+    els.darkModeToggle.setAttribute('aria-pressed', String(dark));
+}
+
 export async function clearSession() {
     if (!confirm("Are you sure you want to clear the session? All loaded files and unsaved changes will be permanently deleted.")) {
         return;
@@ -35,7 +42,7 @@ export async function clearSession() {
      'mergeSrcLang','mergeTgtLang','mergeAuthor','mergeTool','mergeRemoveDuplicates',
      'fileName','fileSize','metaFileName','metaFileSize','darkMode',
      'mm_qaRuleToggles'].forEach(lsDel);
-    document.documentElement.classList.remove('dark');
+    applyTheme(false);
 
     state.tmxData = { units: [], sourceLanguage: '', targetLanguage: '', metadata: {} };
     state.filteredUnits = [];
@@ -120,14 +127,7 @@ async function restoreSession() {
     const mt = lsGet('mergeTool'); if (mt !== null) els.mergeTool.value = mt;
     const mrd = lsGet('mergeRemoveDuplicates'); if (mrd !== null) els.mergeRemoveDuplicates.checked = mrd;
 
-    const savedDark = lsGet('darkMode', false);
-    if (savedDark) {
-        document.documentElement.classList.add('dark');
-        const sun = document.getElementById('darkModeSun');
-        const moon = document.getElementById('darkModeMoon');
-        if (sun) sun.classList.remove('hidden');
-        if (moon) moon.classList.add('hidden');
-    }
+    applyTheme(lsGet('darkMode', false));
 
     const [savedTmx, savedMerge, savedMeta] = await Promise.all([
         idbGet('tmxData'),
@@ -382,12 +382,9 @@ function init() {
     const darkToggle = document.getElementById('darkModeToggle');
     if (darkToggle) {
         darkToggle.addEventListener('click', () => {
-            const isDark = document.documentElement.classList.toggle('dark');
+            const isDark = !document.documentElement.classList.contains('dark');
+            applyTheme(isDark);
             lsSet('darkMode', isDark);
-            const sun = document.getElementById('darkModeSun');
-            const moon = document.getElementById('darkModeMoon');
-            if (sun) sun.classList.toggle('hidden', !isDark);
-            if (moon) moon.classList.toggle('hidden', isDark);
         });
     }
 
