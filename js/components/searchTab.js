@@ -34,63 +34,6 @@ export function renderSearchTab() {
                 </div>
             </div>
 
-            <!-- Stats Panel -->
-            <div id="statsPanel" class="hidden bg-surface rounded-lg shadow-md border border-default overflow-hidden">
-                <button id="statsToggle" class="w-full flex items-center justify-between px-4 py-3 text-sm font-semibold hover:bg-surface-hover transition">
-                    <span class="flex items-center gap-2">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
-                        Translation Statistics
-                    </span>
-                    <svg id="statsChevron" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-faint transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
-                </button>
-                <div id="statsBody" class="hidden px-4 pb-4">
-                    <!-- Metric cards row -->
-                    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-                        <div class="bg-surface rounded-lg p-3">
-                            <div class="text-xs text-muted mb-1">Total segments</div>
-                            <div id="statTotal" class="text-xl font-semibold text-primary">—</div>
-                        </div>
-                        <div class="bg-surface rounded-lg p-3">
-                            <div class="text-xs text-muted mb-1">Unique segments</div>
-                            <div id="statUnique" class="text-xl font-semibold text-primary">—</div>
-                            <div id="statDupes" class="text-xs text-faint mt-0.5"></div>
-                        </div>
-                        <div class="bg-surface rounded-lg p-3">
-                            <div class="text-xs text-muted mb-1">Source words</div>
-                            <div id="statSrcWords" class="text-xl font-semibold text-primary">—</div>
-                            <div id="statSrcAvgWords" class="text-xs text-faint mt-0.5"></div>
-                        </div>
-                        <div class="bg-surface rounded-lg p-3">
-                            <div class="text-xs text-muted mb-1">Target words</div>
-                            <div id="statTgtWords" class="text-xl font-semibold text-primary">—</div>
-                            <div id="statTgtAvgWords" class="text-xs text-faint mt-0.5"></div>
-                        </div>
-                    </div>
-                    <!-- Second row -->
-                    <div class="grid grid-cols-2 md:grid-cols-3 gap-3 mb-5">
-                        <div class="bg-surface rounded-lg p-3">
-                            <div class="text-xs text-muted mb-1">Empty source</div>
-                            <div id="statEmptySrc" class="text-xl font-semibold text-primary">—</div>
-                        </div>
-                        <div class="bg-surface rounded-lg p-3">
-                            <div class="text-xs text-muted mb-1">Empty target</div>
-                            <div id="statEmptyTgt" class="text-xl font-semibold text-primary">—</div>
-                        </div>
-                        <div class="bg-surface rounded-lg p-3">
-                            <div class="text-xs text-muted mb-1">Avg src / tgt length</div>
-                            <div id="statAvgChars" class="text-xl font-semibold text-primary">—</div>
-                            <div class="text-xs text-faint mt-0.5">characters</div>
-                        </div>
-                    </div>
-                    <!-- Histogram -->
-                    <div>
-                        <div class="text-xs font-medium text-muted mb-2">Source segment length distribution (words)</div>
-                        <div id="statHistogram" class="flex items-end gap-1 h-16"></div>
-                        <div id="statHistogramLabels" class="flex gap-1 mt-1 text-xs text-faint"></div>
-                    </div>
-                </div>
-            </div>
-
             <!-- Search Section & Results -->
             <div id="searchAndResultsContainer" class="hidden flex flex-col gap-4">
                 <!-- Search Section -->

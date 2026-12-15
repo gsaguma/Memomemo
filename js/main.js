@@ -8,6 +8,7 @@ import {
     renderMergeFileList,
     renderAlignmentPreviewTable
 } from './ui.js';
+import { renderStatsTab } from './components/statsTab.js';
 import { renderSearchTab } from './components/searchTab.js';
 import { renderMetaTab } from './components/metaTab.js';
 import { renderAlignTab } from './components/alignTab.js';
@@ -56,7 +57,7 @@ export async function clearSession() {
     els.memoryList.replaceChildren();
     els.fileInfo.classList.add('hidden');
     els.searchAndResultsContainer.classList.add('hidden');
-    els.statsPanel.classList.add('hidden');
+    renderStats([]);
     els.errorMessage.classList.add('hidden');
     els.searchInput.value = '';
     els.sourceOnly.checked = false;
@@ -165,7 +166,6 @@ async function restoreSession() {
             els.downloadUpdatedTmxBtn.classList.remove('hidden');
         }
         updateResults(state);
-        renderStats(state.tmxData.units);
         refreshQaFileInfo();
         restored = true;
     }
@@ -300,6 +300,7 @@ function init() {
     const tabAlignContent = document.getElementById('tabAlignContent');
     const tabMergeContent = document.getElementById('tabMergeContent');
 
+    els.tabStatsContent.innerHTML = renderStatsTab();
     if (tabSearchContent) tabSearchContent.innerHTML = renderSearchTab();
     if (tabMetaContent) tabMetaContent.innerHTML = renderMetaTab();
     if (tabAlignContent) tabAlignContent.innerHTML = renderAlignTab();
@@ -367,6 +368,7 @@ function init() {
     });
 
     els.tabSearchBtn.addEventListener('click', () => switchTab('search'));
+    els.tabStatsBtn.addEventListener('click', () => switchTab('stats'));
     els.tabMergeBtn.addEventListener('click', () => switchTab('merge'));
     els.tabMetaBtn.addEventListener('click', () => switchTab('meta'));
     els.tabQaBtn.addEventListener('click', () => switchTab('qa'));

@@ -2,7 +2,7 @@ import { state } from './state.js';
 import { lsGet, idbSet } from './db.js';
 import { parseFileContent } from './parsers.js';
 import { generateTMXXML } from './exporter.js';
-import { els, showError, formatFileSize, renderStats, updateResults } from './ui.js';
+import { els, showError, formatFileSize, updateResults } from './ui.js';
 import { loadSharedFile, savePreferences, debounce } from './shared.js';
 import { findAndReplace } from './findReplace.js';
 import { clearQaState } from './qaController.js';
@@ -114,7 +114,6 @@ export function showMemories(memories, persist = true) {
         els.targetLanguage.textContent = [...new Set(state.readerRows.map(u => u.targetLang))].join(', ');
         for (const el of [els.dropZoneContainer, els.errorMessage, els.downloadUpdatedTmxBtn, els.replacePanel]) el.classList.add('hidden');
         for (const el of [els.memoryList, els.fileInfo, els.searchAndResultsContainer, els.resultsSection]) el.classList.remove('hidden');
-        renderStats(state.readerRows);
     }
     clearQaState();
     performSearch();
@@ -254,12 +253,6 @@ export function initSearchController() {
         els.regexError.classList.add('hidden');
         els.regexError.textContent = '';
         performSearch();
-    });
-
-    els.statsToggle.addEventListener('click', () => {
-        const open = !els.statsBody.classList.contains('hidden');
-        els.statsBody.classList.toggle('hidden', open);
-        els.statsChevron.style.transform = open ? '' : 'rotate(180deg)';
     });
 
     els.addMemoryBtn.onclick = () => {

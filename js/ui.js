@@ -49,7 +49,9 @@ export function showSessionBanner(html, isSuccess = false) {
 }
 
 export function renderStats(units) {
-    if (!units || units.length === 0) return;
+    els.statsEmpty.classList.toggle('hidden', units.length > 0);
+    els.statsPanel.classList.toggle('hidden', units.length === 0);
+    if (!units.length) return;
 
     const total = units.length;
 
@@ -125,10 +127,6 @@ export function renderStats(units) {
         lbl.textContent = buckets[i].label;
         labelsEl.appendChild(lbl);
     });
-
-    els.statsPanel.classList.remove('hidden');
-    els.statsBody.classList.add('hidden');
-    els.statsChevron.style.transform = 'rotate(0deg)';
 }
 
 export function escapeHtml(text) {
@@ -569,6 +567,7 @@ export function updateTabUI(tab) {
         search: { btn: els.tabSearchBtn, content: els.tabSearchContent },
         meta: { btn: els.tabMetaBtn, content: els.tabMetaContent },
         align: { btn: els.tabAlignBtn, content: els.tabAlignContent },
+        stats: { btn: els.tabStatsBtn, content: els.tabStatsContent },
         merge: { btn: els.tabMergeBtn, content: els.tabMergeContent },
         qa: { btn: els.tabQaBtn, content: els.tabQaContent }
     };

@@ -27,6 +27,7 @@ export function savePreferences() {
 
 export function switchTab(tab) {
     updateTabUI(tab);
+    if (tab === 'stats') renderStats(state.readerRows || state.tmxData.units);
     lsSet('activeTab', tab);
 }
 
@@ -76,7 +77,6 @@ export function loadSharedFile(parsedData, fileName, fileSize) {
     }
 
     updateResults(state);
-    renderStats(state.tmxData.units);
 
     els.metaFileText.textContent = 'File loaded!';
     els.metaFileName.textContent = fileName;
