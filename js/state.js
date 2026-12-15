@@ -14,7 +14,7 @@ export const state = {
         metadata: {}
     },
     itemsPerPage: 30,
-    alignedPairs: [],
+    alignment: null,
     qaIssues: [],
     qaActiveRules: {}
 };

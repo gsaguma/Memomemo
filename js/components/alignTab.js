@@ -1,6 +1,7 @@
 export function renderAlignTab() {
     return `
         <!-- Section 1: Inputs (Initial State - occupies full width) -->
+        <p id="alignError" role="alert" class="hidden text-sm text-red-700 dark:text-red-300 mb-3"></p>
         <div id="alignInputSection" class="flex flex-col gap-4">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <!-- Source Uploader Card -->
@@ -108,6 +109,7 @@ export function renderAlignTab() {
             </div>
         </div>
 
+        <button id="alignResume" class="hidden text-primary underline my-3">Resume current alignment</button>
         <!-- Section 2: Preview Grid (Full Width, hidden initially) -->
         <div id="alignPreviewSection" class="hidden bg-surface rounded-lg p-4 shadow-md border border-default flex flex-col gap-4">
             <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
@@ -115,7 +117,7 @@ export function renderAlignTab() {
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
                     </svg>
-                    Interactive Alignment Preview
+                    Visual alignment
                 </h2>
                 <div class="flex flex-wrap gap-2 items-center">
                     <button id="alignBackBtn" class="min-h-[40px] bg-surface-alt hover:bg-surface-hover text-body font-medium py-1.5 px-3 rounded shadow transition text-xs flex items-center gap-1 border border-default focus:outline-none focus:ring-2 focus:ring-primary">
@@ -146,27 +148,40 @@ export function renderAlignTab() {
                 </div>
             </div>
 
-            <div class="flex gap-4 text-xs text-muted px-1">
-                <span><span class="inline-block w-2 h-2 rounded-full bg-green-500 mr-1"></span>High (&ge;85%)</span>
-                <span><span class="inline-block w-2 h-2 rounded-full bg-yellow-500 mr-1"></span>Medium (60&ndash;84%)</span>
-                <span><span class="inline-block w-2 h-2 rounded-full bg-red-500 mr-1"></span>Low (&lt;60%)</span>
-                <span title="Source may need merging" class="text-warning">↓ Merge suggestion</span>
-                <span title="Target may need splitting" class="text-warning">→ Split suggestion</span>
+            <p class="text-sm text-muted">Drag between dots or select two opposite segments to link them. Click a line to remove it. Only linked groups are exported.</p>
+            <div class="al-tools">
+                <button id="alUndo">↶ Undo</button>
+                <button id="alConfirm">Confirm links</button>
+                <button id="alUnlink">Unlink</button>
+                <button id="alEdit">Edit / split</button>
+                <button id="alMerge">Merge with next</button>
+                <button id="alPending">Next pending</button>
+                <button id="alClear">Remove all links</button>
             </div>
-            <div class="overflow-x-auto max-h-[600px] border border-default rounded-lg">
-                <table class="min-w-full divide-y divide-default">
-                    <thead>
-                        <tr class="bg-surface-alt">
-                            <th class="px-3 py-2.5 text-left text-xs font-semibold text-body uppercase w-5/12">Source Segment</th>
-                            <th class="px-3 py-2.5 text-left text-xs font-semibold text-body uppercase w-5/12">Target Segment</th>
-                            <th class="px-3 py-2.5 text-right text-xs font-semibold text-body uppercase w-2/12">Conf / Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody id="alignPreviewTable" class="divide-y divide-default text-xs">
-                        <!-- Aligned pairs will render here dynamically -->
-                    </tbody>
-                </table>
+            <div class="flex flex-wrap gap-3 text-xs items-center">
+                <label class="flex gap-1 items-center"><input type="checkbox" id="alSync"> Scroll together</label>
+                <span class="al-auto">┄ Automatic</span>
+                <span class="al-ok">━ Confirmed</span>
+                <span class="al-wait">○ Pending</span>
+                <strong id="alSummary" class="ml-auto"></strong>
             </div>
+            <div class="al-head text-sm font-semibold"><span id="alLeft"></span><span id="alRight"></span></div>
+            <div id="alBoard">
+                <div id="alSource" class="al-column custom-scrollbar"></div>
+                <svg id="alLines" aria-label="Alignment connections"></svg>
+                <div id="alTarget" class="al-column custom-scrollbar"></div>
+            </div>
+            <p id="alStatus" role="status" class="text-sm text-muted"></p>
+            <dialog id="alDialog" class="bg-surface text-body rounded-lg p-5 m-auto shadow-xl">
+                <label for="alText" class="font-semibold">Edit segment</label>
+                <textarea id="alText" rows="5" class="block w-full my-3 p-3 border border-default rounded bg-surface-alt"></textarea>
+                <p class="text-sm text-muted mb-4">To split, place the cursor between two words. Both parts keep the original links.</p>
+                <div class="al-tools">
+                    <button id="alCancel">Cancel</button>
+                    <button id="alSplit">Split at cursor</button>
+                    <button id="alSave">Save</button>
+                </div>
+            </dialog>
         </div>
     `;
 }

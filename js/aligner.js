@@ -93,15 +93,21 @@ function findAnchors(sourceSents, targetSents) {
     const srcSets = srcLists.map(arr => new Set(arr.filter(a => freq[a] <= MAX_FREQ)));
     const tgtSets = tgtLists.map(arr => new Set(arr.filter(a => freq[a] <= MAX_FREQ)));
 
-    const candidates = [];
-    for (let i = 0; i < sourceSents.length; i++) {
-        for (let j = 0; j < targetSents.length; j++) {
-            const common = [...srcSets[i]].filter(a => tgtSets[j].has(a));
-            if (common.length >= 1) {
-                candidates.push({ srcIdx: i, tgtIdx: j, count: common.length });
-            }
+    const positions = new Map();
+    tgtSets.forEach((set, j) => {
+        for (const key of set) {
+            if (!positions.has(key)) positions.set(key, []);
+            positions.get(key).push(j);
         }
-    }
+    });
+    const candidates = [];
+    srcSets.forEach((set, i) => {
+        const hits = new Map();
+        for (const key of set) {
+            for (const j of positions.get(key) || []) hits.set(j, (hits.get(j) || 0) + 1);
+        }
+        for (const [j, count] of hits) candidates.push({ srcIdx: i, tgtIdx: j, count });
+    });
 
     candidates.sort((a, b) => b.count - a.count);
     const usedSrc = new Set();
@@ -114,12 +120,29 @@ function findAnchors(sourceSents, targetSents) {
             resolved.push(c);
         }
     }
-    return resolved.sort((a, b) => a.srcIdx - b.srcIdx);
+    // Crossing anchors would repeat or skip whole blocks of text.
+    let lastTarget = -1;
+    return resolved.sort((a, b) => a.srcIdx - b.srcIdx).filter(anchor => {
+        if (anchor.tgtIdx <= lastTarget) return false;
+        lastTarget = anchor.tgtIdx;
+        return true;
+    });
 }
 
 function dpAlign(srcSents, tgtSents, c, s2, priors) {
     const N = srcSents.length;
     const M = tgtSents.length;
+
+    // Bound the quadratic cost of long passages without reliable anchors.
+    if (N * M > 250000) {
+        const a = Math.floor(N / 2), b = Math.floor(M / 2);
+        const first = dpAlign(srcSents.slice(0, a), tgtSents.slice(0, b), c, s2, priors);
+        const rest = dpAlign(srcSents.slice(a), tgtSents.slice(b), c, s2, priors);
+        return first.concat(rest.map(pair => ({
+            srcIdx: pair.srcIdx.map(i => a + i),
+            tgtIdx: pair.tgtIdx.map(j => b + j)
+        })));
+    }
 
     const dp = Array.from({ length: N + 1 }, () => Array(M + 1).fill(Infinity));
     const bt = Array.from({ length: N + 1 }, () => Array(M + 1).fill(null));
@@ -164,11 +187,11 @@ function dpAlign(srcSents, tgtSents, c, s2, priors) {
         for (let k = step.di; k > 0; k--) srcIdxs.push(pi - k);
         const tgtIdxs = [];
         for (let k = step.dj; k > 0; k--) tgtIdxs.push(pj - k);
-        pairs.unshift({ srcIdx: srcIdxs, tgtIdx: tgtIdxs });
+        pairs.push({ srcIdx: srcIdxs, tgtIdx: tgtIdxs });
         pi -= step.di;
         pj -= step.dj;
     }
-    return pairs;
+    return pairs.reverse();
 }
 
 function galeChurchAlign(sourceSents, targetSents) {
@@ -254,6 +277,8 @@ function galeChurchAlign(sourceSents, targetSents) {
                 source: srcText,
                 target: tgtText,
                 confidence: conf,
+                sources: p.srcIdx.map(i => srcBlock[i]),
+                targets: p.tgtIdx.map(j => tgtBlock[j]),
                 suggestion
             });
         }

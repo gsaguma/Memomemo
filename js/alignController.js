@@ -1,13 +1,27 @@
 import { state } from './state.js';
-import { idbSet, idbDelete } from './db.js';
+import { idbDelete } from './db.js';
 import { generateTMXXML } from './exporter.js';
 import { alignTexts, extractTextFromDocx, extractTextFromPptx } from './aligner.js';
-import { els, showError, showSessionBanner, renderAlignmentPreviewTable } from './ui.js';
+import { els, showSessionBanner } from './ui.js';
 import { loadSharedFile, switchTab as sw } from './shared.js';
+
+import { fromPairs, exportGroups } from './alignmentModel.js';
+import { initBoard, openBoard, clearBoard } from './alignmentBoard.js';
+
+export function restoreAlignment(saved) {
+    openBoard(Array.isArray(saved) ? fromPairs(saved) : saved);
+}
+
+function showAlignError(title, detail, hint) {
+    els.alignError.textContent = [title, detail, hint].join(' ');
+    els.alignError.classList.remove('hidden');
+}
 
 async function handleAlignFileUpload(file, isSource) {
     try {
+        if (file.size > 20 * 1024 * 1024) throw new Error('File exceeds 20 MB.');
         const text = await parseAlignmentFile(file);
+        els.alignError.classList.add('hidden');
         if (isSource) {
             els.alignSourceText.value = text;
             els.alignSourceDropZone.classList.add('hidden');
@@ -21,7 +35,7 @@ async function handleAlignFileUpload(file, isSource) {
         }
     } catch (err) {
         console.error('Failed to parse alignment file:', err);
-        showError('Error loading alignment file', err.message, 'Make sure the file is a supported format: .txt, .csv, .docx, .pptx');
+        showAlignError('Error loading alignment file', err.message, 'Make sure the file is a supported format: .txt, .csv, .docx, .pptx');
     }
 }
 
@@ -43,44 +57,9 @@ async function parseAlignmentFile(file) {
     }
 }
 
-export function handleAlignRowAction(action, index) {
-    if (action === 'merge') {
-        if (index < state.alignedPairs.length - 1) {
-            const current = state.alignedPairs[index];
-            const next = state.alignedPairs[index + 1];
-            current.source = (current.source + ' ' + next.source).trim();
-            current.target = (current.target + ' ' + next.target).trim();
-            current.confidence = 100;
-            current.suggestion = '';
-            state.alignedPairs.splice(index + 1, 1);
-        }
-    } else if (action === 'shift') {
-        let prevTarget = "";
-        for (let i = index; i < state.alignedPairs.length; i++) {
-            const temp = state.alignedPairs[i].target;
-            state.alignedPairs[i].target = prevTarget;
-            state.alignedPairs[i].confidence = 100;
-            state.alignedPairs[i].suggestion = '';
-            prevTarget = temp;
-        }
-        if (prevTarget.trim()) {
-            state.alignedPairs.push({
-                id: 'align-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9),
-                source: '',
-                target: prevTarget,
-                confidence: 100,
-                suggestion: ''
-            });
-        }
-    } else if (action === 'delete') {
-        state.alignedPairs.splice(index, 1);
-    }
-    idbSet('alignedPairs', state.alignedPairs);
-    renderAlignmentPreviewTable(state.alignedPairs, handleAlignRowAction);
-}
-
 export function resetAlignment() {
-    state.alignedPairs = [];
+    clearBoard();
+    els.alignError.classList.add('hidden');
     idbDelete('alignedPairs');
 
     if (els.alignSourceFileInput) els.alignSourceFileInput.value = '';
@@ -95,12 +74,12 @@ export function resetAlignment() {
     if (els.alignTargetDropZone) els.alignTargetDropZone.classList.remove('hidden');
     if (els.alignTargetText) els.alignTargetText.value = '';
 
-    if (els.alignPreviewTable) els.alignPreviewTable.innerHTML = '';
     if (els.alignPreviewSection) els.alignPreviewSection.classList.add('hidden');
     if (els.alignInputSection) els.alignInputSection.classList.remove('hidden');
 }
 
 export function initAlignController() {
+    initBoard();
     if (els.tabAlignBtn) {
         els.tabAlignBtn.addEventListener('click', () => sw('align'));
     }
@@ -183,50 +162,38 @@ export function initAlignController() {
             const tgtText = els.alignTargetText.value;
 
             if (!srcText.trim() || !tgtText.trim()) {
-                showError('Missing text', 'Please enter text or upload files for both source and target languages.', 'Both source and target inputs must be non-empty.');
+                showAlignError('Missing text', 'Please enter text or upload files for both source and target languages.', 'Both source and target inputs must be non-empty.');
                 return;
             }
 
+            if (state.alignment && !confirm('Replace your existing alignment and its links?')) return;
             const originalHTML = els.startAlignBtn.innerHTML;
             els.startAlignBtn.innerHTML = '<svg class="animate-spin h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg> Aligning...';
             els.startAlignBtn.disabled = true;
-            els.errorMessage.classList.add('hidden');
+            els.alignError.classList.add('hidden');
 
             requestAnimationFrame(() => {
                 const srcLocale = els.alignSourceLang?.value || undefined;
                 const tgtLocale = els.alignTargetLang?.value || undefined;
-                state.alignedPairs = alignTexts(srcText, tgtText, srcLocale, tgtLocale);
-                els.startAlignBtn.innerHTML = originalHTML;
-                els.startAlignBtn.disabled = false;
-                idbSet('alignedPairs', state.alignedPairs);
-
-                const lowConf = state.alignedPairs.filter(p => (p.confidence ?? 100) < 60).length;
-                const medConf = state.alignedPairs.filter(p => {
-                    const c = p.confidence ?? 100;
-                    return c >= 60 && c < 85;
-                }).length;
-                if (lowConf > 0) {
-                    const pct = Math.round((lowConf / state.alignedPairs.length) * 100);
-                    showSessionBanner(`⚠️ ${lowConf} of ${state.alignedPairs.length} pairs have low confidence (${pct}%). Low-confidence rows are marked with a red left border. Use Merge/Shift/Delete to fix alignment.`, false);
-                } else if (medConf > 0) {
-                    const pct = Math.round((medConf / state.alignedPairs.length) * 100);
-                    showSessionBanner(`ℹ️ ${medConf} of ${state.alignedPairs.length} pairs have medium confidence (${pct}%). Review yellow-bordered rows for accuracy.`, false);
+                try {
+                    openBoard(fromPairs(alignTexts(srcText, tgtText, srcLocale, tgtLocale), srcLocale, tgtLocale));
+                } catch (error) {
+                    showAlignError('Alignment failed', error.message, 'Try shorter texts.');
+                } finally {
+                    els.startAlignBtn.innerHTML = originalHTML;
+                    els.startAlignBtn.disabled = false;
                 }
-
-                if (els.alignInputSection) els.alignInputSection.classList.add('hidden');
-                if (els.alignPreviewSection) els.alignPreviewSection.classList.remove('hidden');
-                renderAlignmentPreviewTable(state.alignedPairs, handleAlignRowAction);
             });
         });
     }
 
     if (els.alignOpenInAppBtn) {
         els.alignOpenInAppBtn.addEventListener('click', () => {
-            const validPairs = state.alignedPairs.filter(p => p.source.trim() || p.target.trim());
+            const validPairs = exportGroups(state.alignment);
             if (!validPairs.length) return;
 
-            const srcLang = (els.alignSourceLang?.value || 'en').slice(0, 20);
-            const tgtLang = (els.alignTargetLang?.value || 'es').slice(0, 20);
+            const srcLang = state.alignment.sourceLang;
+            const tgtLang = state.alignment.targetLang;
 
             const alignedData = {
                 units: validPairs.map(p => ({
@@ -255,7 +222,7 @@ export function initAlignController() {
 
     if (els.alignDownloadBtn) {
         els.alignDownloadBtn.addEventListener('click', () => {
-            const validPairs = state.alignedPairs.filter(p => p.source.trim() || p.target.trim());
+            const validPairs = exportGroups(state.alignment);
             if (!validPairs.length) return;
 
             const format = els.alignExportFormat?.value || 'tmx';
@@ -271,8 +238,8 @@ export function initAlignController() {
                         creationtool: 'MemoMemo',
                         creationtoolversion: '1.0',
                         creationdate: new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z',
-                        srclang: 'en',
-                        adminlang: 'es',
+                        srclang: state.alignment.sourceLang,
+                        adminlang: state.alignment.targetLang,
                         datatype: 'plaintext',
                         segtype: 'sentence'
                     }

@@ -5,8 +5,7 @@ import {
     showSessionBanner,
     renderStats,
     updateResults,
-    renderMergeFileList,
-    renderAlignmentPreviewTable
+    renderMergeFileList
 } from './ui.js';
 import { renderStatsTab } from './components/statsTab.js';
 import { renderSearchTab } from './components/searchTab.js';
@@ -18,7 +17,7 @@ import { switchTab, loadSharedFile, savePreferences } from './shared.js';
 import { initSearchController, updateSearchScopeUI, showMemories } from './searchController.js';
 import { initMergeController, removeMergeFile, moveMergeFile } from './mergeController.js';
 import { initMetaController } from './metaController.js';
-import { initAlignController, resetAlignment, handleAlignRowAction } from './alignController.js';
+import { initAlignController, resetAlignment, restoreAlignment } from './alignController.js';
 import { initQaController, clearQaState as resetQa, refreshQaFileInfo } from './qaController.js';
 
 function applyTheme(dark) {
@@ -49,7 +48,6 @@ export async function clearSession() {
     state.mergeFiles = [];
     state.metaEditorData = { units: [], metadata: {} };
     state.currentPage = 1;
-    state.alignedPairs = [];
 
     els.fileText.textContent = 'Select or drop one or more memories';
     els.fileName.textContent = '';
@@ -205,11 +203,8 @@ async function restoreSession() {
     }
 
     const savedAlign = await idbGet('alignedPairs');
-    if (savedAlign && savedAlign.length > 0) {
-        state.alignedPairs = savedAlign;
-        if (els.alignInputSection) els.alignInputSection.classList.add('hidden');
-        if (els.alignPreviewSection) els.alignPreviewSection.classList.remove('hidden');
-        renderAlignmentPreviewTable(state.alignedPairs, handleAlignRowAction);
+    if (savedAlign?.length || savedAlign?.links) {
+        restoreAlignment(savedAlign);
         restored = true;
     }
 
