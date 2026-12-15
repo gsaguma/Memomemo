@@ -156,6 +156,18 @@ export function highlightText(text, regex, shouldHighlight) {
     return result;
 }
 
+function createCopyButton(side, text, segment) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'absolute right-2 top-1 p-1.5 rounded text-primary hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary';
+    button.title = 'Copy ' + side + ' text';
+    button.setAttribute('aria-label', button.title + ' for segment ' + segment);
+    button.dataset.text = text;
+    button.innerHTML = '<svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></svg>';
+    button.addEventListener('click', copyToClipboard);
+    return button;
+}
+
 export function copyToClipboard(e) {
     const text = e.currentTarget.getAttribute('data-text');
     const button = e.currentTarget;
@@ -250,12 +262,7 @@ export function updateResults(state) {
             escapeHtml(unit.source);
         
         // Copy button for source
-        const sourceCopyBtn = document.createElement('button');
-        sourceCopyBtn.className = 'ml-2 p-1 text-muted md:opacity-0 opacity-100 group-hover:opacity-75 group-focus-within:opacity-75 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-primary rounded absolute right-4 top-3 transition-opacity';
-        sourceCopyBtn.title = 'Copy source text';
-        sourceCopyBtn.setAttribute('aria-label', 'Copy source text for segment ' + (startIndex + index + 1));
-        sourceCopyBtn.setAttribute('data-text', unit.source);
-        sourceCopyBtn.addEventListener('click', copyToClipboard);
+        const sourceCopyBtn = createCopyButton('source', unit.source, startIndex + index + 1);
         
         // Add text and button to cell
         sourceCellContent.appendChild(sourceTextDiv);
@@ -286,17 +293,13 @@ export function updateResults(state) {
         
         // Edit button for target
         const targetEditBtn = document.createElement('button');
-        targetEditBtn.className = 'ml-2 p-1 text-muted md:opacity-0 opacity-100 group-hover:opacity-75 group-focus-within:opacity-75 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-primary rounded absolute right-10 top-3 transition-opacity';
+        targetEditBtn.className = 'absolute right-10 top-1 p-1.5 rounded text-muted hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary';
+        targetEditBtn.innerHTML = '<svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 21l5-1L21 7l-4-4L4 16zM14 6l4 4"/></svg>';
         targetEditBtn.title = 'Edit target text';
         targetEditBtn.setAttribute('aria-label', 'Edit target text for segment ' + (startIndex + index + 1));
         
         // Copy button for target
-        const targetCopyBtn = document.createElement('button');
-        targetCopyBtn.className = 'ml-2 p-1 text-muted md:opacity-0 opacity-100 group-hover:opacity-75 group-focus-within:opacity-75 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-primary rounded absolute right-4 top-3 transition-opacity';
-        targetCopyBtn.title = 'Copy target text';
-        targetCopyBtn.setAttribute('aria-label', 'Copy target text for segment ' + (startIndex + index + 1));
-        targetCopyBtn.setAttribute('data-text', unit.target);
-        targetCopyBtn.addEventListener('click', copyToClipboard);
+        const targetCopyBtn = createCopyButton('target', unit.target, startIndex + index + 1);
 
         // Edit handlers
         const startEditing = () => {
