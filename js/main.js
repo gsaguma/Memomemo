@@ -14,7 +14,7 @@ import { renderAlignTab } from './components/alignTab.js';
 import { renderMergeTab } from './components/mergeTab.js';
 import { renderQaTab } from './components/qaTab.js';
 import { switchTab, loadSharedFile, savePreferences } from './shared.js';
-import { initSearchController, updateSearchScopeUI } from './searchController.js';
+import { initSearchController, updateSearchScopeUI, showMemories } from './searchController.js';
 import { initMergeController, removeMergeFile, moveMergeFile } from './mergeController.js';
 import { initMetaController } from './metaController.js';
 import { initAlignController, resetAlignment, handleAlignRowAction } from './alignController.js';
@@ -43,7 +43,7 @@ export async function clearSession() {
     state.currentPage = 1;
     state.alignedPairs = [];
 
-    els.fileText.textContent = 'Select or drop your file';
+    els.fileText.textContent = 'Select or drop one or more memories';
     els.fileName.textContent = '';
     els.fileSize.textContent = '';
 
@@ -52,6 +52,8 @@ export async function clearSession() {
     if (dropZone) dropZone.classList.remove('hidden');
     if (fUnits) fUnits.textContent = '';
 
+    state.readerRows = null;
+    els.memoryList.replaceChildren();
     els.fileInfo.classList.add('hidden');
     els.searchAndResultsContainer.classList.add('hidden');
     els.statsPanel.classList.add('hidden');
@@ -134,7 +136,10 @@ async function restoreSession() {
 
     let restored = false;
 
-    if (savedTmx && savedTmx.units && savedTmx.units.length > 0) {
+    if (savedTmx?.memories) {
+        showMemories(savedTmx.memories, false);
+        restored = true;
+    } else if (savedTmx && savedTmx.units && savedTmx.units.length > 0) {
         state.tmxData = savedTmx;
         state.filteredUnits = [...state.tmxData.units];
 
@@ -277,7 +282,7 @@ function handleGlobalKeydown(e) {
         return;
     }
 
-    if (!isTyping && state.tmxData && state.tmxData.units.length > 0) {
+    if (!isTyping && state.filteredUnits.length > 0) {
         const pageCount = Math.ceil(state.filteredUnits.length / state.itemsPerPage);
         if (e.key === 'PageDown') {
             e.preventDefault();

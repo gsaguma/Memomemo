@@ -1,112 +1,127 @@
 import { state } from './state.js';
-import { lsGet } from './db.js';
+import { lsGet, idbSet } from './db.js';
 import { parseFileContent } from './parsers.js';
 import { generateTMXXML } from './exporter.js';
-import { els, showError, formatFileSize, updateResults } from './ui.js';
+import { els, showError, formatFileSize, renderStats, updateResults } from './ui.js';
 import { loadSharedFile, savePreferences, debounce } from './shared.js';
 import { findAndReplace } from './findReplace.js';
-import { refreshQaFileInfo } from './qaController.js';
+import { clearQaState } from './qaController.js';
 
-function handleFileSelect() {
-    if (els.fileInput.files.length === 0) return;
+let appendFiles = false;
+let loading = false;
 
-    const file = els.fileInput.files[0];
-    const fileNameLower = file.name.toLowerCase();
-    const ext = fileNameLower.split('.').pop();
-
-    const validExts = ['tmx', 'xliff', 'xlf', 'sdlxliff', 'csv'];
-    if (!validExts.includes(ext)) {
-        showError(
-            `Unsupported file type: .${ext}`,
-            '',
-            `Supported formats: ${validExts.map(e => '.' + e).join(', ')}`
-        );
-        els.searchAndResultsContainer.classList.add('hidden');
-        els.statsPanel.classList.add('hidden');
-        return;
+async function readMemory(file) {
+    const ext = file.name.toLowerCase().split('.').pop();
+    if (!['tmx', 'xliff', 'xlf', 'sdlxliff', 'csv'].includes(ext)) {
+        throw new Error('Unsupported file type');
+    }
+    if (file.size > 20 * 1024 * 1024) throw new Error('File exceeds 20 MB');
+    const raw = await file.text();
+    if (['tmx', 'xliff', 'xlf', 'sdlxliff'].includes(ext)) {
+        const tempDoc = new DOMParser().parseFromString(raw, 'text/xml');
+        const pe = tempDoc.querySelector('parsererror');
+        if (pe) {
+            const errText = pe.textContent.replace(/\s+/g, ' ').trim();
+            throw { title: 'XML parse error', detail: errText, hint: 'Check for unclosed tags, invalid characters, or encoding issues.' };
+        }
+        if (ext === 'tmx' && tempDoc.documentElement.localName !== 'tmx') {
+            throw { title: 'Not a valid TMX file', detail: `Root element is <${tempDoc.documentElement.tagName}>, expected <tmx>`, hint: 'Make sure the file is exported from a CAT tool as TMX 1.4.' };
+        }
+        if (['xliff', 'xlf', 'sdlxliff'].includes(ext) && tempDoc.documentElement.localName !== 'xliff') {
+            throw { title: 'Not a valid XLIFF file', detail: `Root element is <${tempDoc.documentElement.tagName}>, expected <xliff>`, hint: 'SDLXLIFF and XLF files must have an <xliff> root element.' };
+        }
     }
 
-    const MB = 1024 * 1024;
-    if (file.size > 20 * MB) {
-        showError(
-            'File too large to process in the browser',
-            `File size: ${formatFileSize(file.size)} (limit ~20 MB)`,
-            'Consider splitting the file before uploading.'
-        );
-        els.searchAndResultsContainer.classList.add('hidden');
-        els.statsPanel.classList.add('hidden');
-        return;
+    if (ext === 'csv') {
+        const firstLines = raw.split(/\r?\n/).slice(0, 5);
+        const hasDelimiter = firstLines.some(l => l.includes(',') || l.includes(';') || l.includes('\t'));
+        if (!hasDelimiter) {
+            throw { title: 'CSV format not detected', detail: `First line: ${firstLines[0]?.slice(0, 100)}`, hint: 'The file must use comma (,), semicolon (;), or tab (\\t) as delimiter.' };
+        }
     }
 
-    els.fileText.textContent = 'File selected!';
-    els.fileName.textContent = file.name;
-    els.fileSize.textContent = formatFileSize(file.size);
-    els.fileInfo.classList.remove('hidden');
-    refreshQaFileInfo();
-    els.errorMessage.classList.add('hidden');
-    els.statsPanel.classList.add('hidden');
+    const data = parseFileContent(file.name.toLowerCase(), raw);
+    if (!data.units.length) throw new Error('No translation units found');
+    return { name: file.name, size: formatFileSize(file.size), data };
+}
+
+async function handleFileSelect() {
+    const files = Array.from(els.fileInput.files);
+    els.fileInput.value = '';
+    if (loading || !files.length) return;
+    const previous = state.tmxData;
+    let existing = [];
+    if (appendFiles) {
+        existing = previous.memories || [];
+        if (previous.units.length) {
+            existing = [{ name: els.fileName.textContent, size: els.fileSize.textContent, data: previous }];
+        }
+    }
+    appendFiles = false;
+    loading = true;
     els.loadingIndicator.classList.remove('hidden');
-    els.searchAndResultsContainer.classList.add('hidden');
-
-    const reader = new FileReader();
-    reader.onload = function (e) {
-        try {
-            const raw = e.target.result;
-
-            if (['tmx', 'xliff', 'xlf', 'sdlxliff'].includes(ext)) {
-                const tempDoc = new DOMParser().parseFromString(raw, 'text/xml');
-                const pe = tempDoc.querySelector('parsererror');
-                if (pe) {
-                    const errText = pe.textContent.replace(/\s+/g, ' ').trim();
-                    throw { title: 'XML parse error', detail: errText, hint: 'Check for unclosed tags, invalid characters, or encoding issues.' };
-                }
-                if (ext === 'tmx' && tempDoc.documentElement.localName !== 'tmx') {
-                    throw { title: 'Not a valid TMX file', detail: `Root element is <${tempDoc.documentElement.tagName}>, expected <tmx>`, hint: 'Make sure the file is exported from a CAT tool as TMX 1.4.' };
-                }
-                if (['xliff', 'xlf', 'sdlxliff'].includes(ext) && tempDoc.documentElement.localName !== 'xliff') {
-                    throw { title: 'Not a valid XLIFF file', detail: `Root element is <${tempDoc.documentElement.tagName}>, expected <xliff>`, hint: 'SDLXLIFF and XLF files must have an <xliff> root element.' };
-                }
-            }
-
-            if (ext === 'csv') {
-                const firstLines = raw.split(/\r?\n/).slice(0, 5);
-                const hasDelimiter = firstLines.some(l => l.includes(',') || l.includes(';') || l.includes('\t'));
-                if (!hasDelimiter) {
-                    throw { title: 'CSV format not detected', detail: `First line: ${firstLines[0]?.slice(0, 100)}`, hint: 'The file must use comma (,), semicolon (;), or tab (\\t) as delimiter.' };
-                }
-            }
-
-            const parsedData = parseFileContent(file.name, raw);
-            els.loadingIndicator.classList.add('hidden');
-            loadSharedFile(parsedData, file.name, formatFileSize(file.size));
-
-        } catch (error) {
-            console.error('Error parsing file:', error);
-            els.loadingIndicator.classList.add('hidden');
-            els.statsPanel.classList.add('hidden');
-            if (error && error.title) {
-                showError(error.title, error.detail, error.hint);
-            } else {
-                const extUp = ext.toUpperCase();
-                const msg = error?.message || String(error);
-                showError(
-                    `Could not parse ${extUp} file`,
-                    msg,
-                    'Verify the file is a valid ' + extUp + ' exported from your CAT tool.'
-                );
+    els.fileInput.disabled = els.addMemoryBtn.disabled = els.changeFileBtn.disabled = true;
+    const added = [];
+    const errors = [];
+    try {
+        for (const file of files) {
+            try {
+                added.push(await readMemory(file));
+            } catch (error) {
+                errors.push(file.name + ' — ' + (error.title || error.message) + ' ' + (error.detail || ''));
             }
         }
-    };
-
-    reader.onerror = function () {
+        if (previous !== state.tmxData) return;
+        if (added.length) showMemories([...existing, ...added]);
+        if (errors.length) showError('Could not load some files', errors.join(' • '), 'Check the file format and size (20 MB per file).');
+    } finally {
+        loading = false;
+        els.fileInput.disabled = els.addMemoryBtn.disabled = els.changeFileBtn.disabled = false;
         els.loadingIndicator.classList.add('hidden');
-        showError('Could not read the file', 'The browser failed to read the file from disk.', 'Try again or use a different browser.');
-    };
+    }
+}
 
-    reader.readAsText(file);
+export function showMemories(memories, persist = true) {
+    if (memories.length === 1) {
+        const { data, name, size } = memories[0];
+        loadSharedFile(data, name, size);
+    } else {
+        // Keep single-file operations isolated from the read-only search results.
+        state.tmxData = { memories, units: [] };
+        state.readerRows = memories.flatMap(({ name, data }) => data.units.map(unit => ({
+            source: unit.source, target: unit.target, memoryName: name,
+            sourceLang: unit.sourceLang || data.sourceLanguage || '--',
+            targetLang: unit.targetLang || data.targetLanguage || '--'
+        })));
+        if (persist) idbSet('tmxData', state.tmxData);
+        els.memoryList.textContent = 'Read-only search. Keep one memory to edit or download it.';
+        memories.forEach(({ name, data }, index) => {
+            const row = document.createElement('div');
+            row.className = 'flex items-center justify-between gap-3 break-all';
+            row.textContent = name + ' · ' + data.sourceLanguage + ' → ' + data.targetLanguage + ' · ' + data.units.length + ' units';
+            const remove = document.createElement('button');
+            remove.className = 'text-primary underline shrink-0';
+            remove.textContent = 'Remove';
+            remove.setAttribute('aria-label', 'Remove ' + name);
+            remove.onclick = () => showMemories(memories.filter((_, i) => i !== index));
+            row.appendChild(remove);
+            els.memoryList.appendChild(row);
+        });
+        els.fileName.textContent = memories.length + ' memories';
+        els.fileStats.textContent = ' · ' + state.readerRows.length + ' translation units';
+        els.fileSize.textContent = '';
+        els.sourceLanguage.textContent = [...new Set(state.readerRows.map(u => u.sourceLang))].join(', ');
+        els.targetLanguage.textContent = [...new Set(state.readerRows.map(u => u.targetLang))].join(', ');
+        for (const el of [els.dropZoneContainer, els.errorMessage, els.downloadUpdatedTmxBtn, els.replacePanel]) el.classList.add('hidden');
+        for (const el of [els.memoryList, els.fileInfo, els.searchAndResultsContainer, els.resultsSection]) el.classList.remove('hidden');
+        renderStats(state.readerRows);
+    }
+    clearQaState();
+    performSearch();
 }
 
 function performSearch() {
+    const units = state.readerRows || state.tmxData.units;
     const rawTerm = els.searchInput.value.trim();
     const isRegex = els.useRegex.checked;
 
@@ -114,9 +129,10 @@ function performSearch() {
     els.regexError.textContent = '';
 
     if (rawTerm === '') {
-        state.filteredUnits = [...state.tmxData.units];
+        state.filteredUnits = [...units];
         state.currentPage = 1;
         updateResults(state);
+        savePreferences();
         return;
     }
 
@@ -137,7 +153,7 @@ function performSearch() {
         searchRegex = new RegExp(escaped, 'gi');
     }
 
-    state.filteredUnits = state.tmxData.units.filter(unit => {
+    state.filteredUnits = units.filter(unit => {
         searchRegex.lastIndex = 0;
         const sourceMatch = searchRegex.test(unit.source);
         searchRegex.lastIndex = 0;
@@ -246,7 +262,12 @@ export function initSearchController() {
         els.statsChevron.style.transform = open ? '' : 'rotate(180deg)';
     });
 
-    const dropZone = els.fileInput.closest('label');
+    els.addMemoryBtn.onclick = () => {
+        appendFiles = true;
+        els.fileInput.click();
+    };
+    els.fileInput.addEventListener('cancel', () => { appendFiles = false; });
+    const dropZone = els.uploadCard;
     if (dropZone) {
         dropZone.addEventListener('dragover', (e) => {
             e.preventDefault();
@@ -260,6 +281,7 @@ export function initSearchController() {
             e.preventDefault();
             dropZone.classList.remove('bg-surface-hover');
             if (e.dataTransfer.files.length) {
+                appendFiles = true;
                 els.fileInput.files = e.dataTransfer.files;
                 handleFileSelect();
             }
@@ -269,6 +291,7 @@ export function initSearchController() {
     const changeFileBtn = document.getElementById('changeFileBtn');
     if (changeFileBtn) {
         changeFileBtn.addEventListener('click', () => {
+            appendFiles = false;
             els.fileInput.click();
         });
     }

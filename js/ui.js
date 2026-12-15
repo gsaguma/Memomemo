@@ -261,6 +261,12 @@ export function updateResults(state) {
         
         // Add text and button to cell
         sourceCellContent.appendChild(sourceTextDiv);
+        if (unit.memoryName) {
+            const origin = document.createElement('div');
+            origin.className = 'text-xs font-medium text-primary break-all mb-1 pr-8';
+            origin.textContent = unit.memoryName + ' · ' + unit.sourceLang + ' → ' + unit.targetLang;
+            sourceCell.appendChild(origin);
+        }
         sourceCell.appendChild(sourceCellContent);
         sourceCell.appendChild(sourceCopyBtn);
         
@@ -278,7 +284,7 @@ export function updateResults(state) {
         targetTextDiv.innerHTML = highlightRegex ? 
             highlightText(unit.target, highlightRegex, els.targetOnly.checked || (!els.sourceOnly.checked && !els.targetOnly.checked)) : 
             escapeHtml(unit.target);
-        targetTextDiv.title = 'Double-click to edit segment';
+        if (!state.tmxData.memories) targetTextDiv.title = 'Double-click to edit segment';
         
         // Edit button for target
         const targetEditBtn = document.createElement('button');
@@ -296,6 +302,7 @@ export function updateResults(state) {
 
         // Edit handlers
         const startEditing = () => {
+            if (state.tmxData.memories) return;
             if (targetCell.classList.contains('is-editing')) return;
             targetCell.classList.add('is-editing');
             
@@ -375,7 +382,7 @@ export function updateResults(state) {
         // Add text and button to cell
         targetCellContent.appendChild(targetTextDiv);
         targetCell.appendChild(targetCellContent);
-        targetCell.appendChild(targetEditBtn);
+        if (!state.tmxData.memories) targetCell.appendChild(targetEditBtn);
         targetCell.appendChild(targetCopyBtn);
         
         // Add cells to row

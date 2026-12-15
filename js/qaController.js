@@ -13,6 +13,7 @@ const _PAGE_SIZE = 200;
 let _currentPage = 1;
 
 function getFileInfo() {
+    if (state.tmxData.memories) return 'Select a single memory in Search & View to run QA.';
     const fn = document.getElementById('fileName');
     const fs = document.getElementById('fileSize');
     const name = fn ? fn.textContent : '';
@@ -310,7 +311,7 @@ function deleteSelectedIssues() {
 function runAllChecks() {
     const units = state.tmxData.units;
     if (!units || units.length === 0) {
-        alert('No translation units loaded. Upload a file in the Search & View tab first.');
+        alert(state.tmxData.memories ? getFileInfo() : 'No translation units loaded. Upload a file in the Search & View tab first.');
         return;
     }
 
@@ -335,7 +336,7 @@ function runAllChecks() {
 function runSelectedChecks() {
     const units = state.tmxData.units;
     if (!units || units.length === 0) {
-        alert('No translation units loaded. Upload a file in the Search & View tab first.');
+        alert(state.tmxData.memories ? getFileInfo() : 'No translation units loaded. Upload a file in the Search & View tab first.');
         return;
     }
 

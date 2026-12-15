@@ -28,6 +28,7 @@ function _notifyError(msg) {
 }
 
 export async function idbSet(key, value) {
+    clearTimeout(_debounceTimers[key]);
     try {
         const db = await _openDB();
         await new Promise((res, rej) => {
@@ -64,6 +65,7 @@ export function idbSetDebounced(key, value, delay = 400) {
 }
 
 export async function idbDelete(key) {
+    clearTimeout(_debounceTimers[key]);
     try {
         const db = await _openDB();
         await new Promise((res, rej) => {

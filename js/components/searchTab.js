@@ -3,20 +3,20 @@ export function renderSearchTab() {
         <div class="flex flex-col gap-4">
             <!-- Upload Card -->
             <div id="uploadCard" class="bg-surface rounded-lg p-4 shadow-md border border-default">
-                <h2 class="text-lg font-semibold mb-3">Upload Translation Memory File</h2>
+                <h2 class="text-lg font-semibold mb-3">Upload Translation Memories</h2>
                 <div class="flex flex-col gap-3">
                     <label for="fileInput" id="dropZoneContainer" class="block">
                         <div class="border-2 border-dashed border-primary rounded-lg p-3 text-center cursor-pointer hover:bg-surface-hover transition">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mx-auto mb-1 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
                             </svg>
-                            <span id="fileText" class="text-sm font-medium">Select or drop your file</span>
+                            <span id="fileText" class="text-sm font-medium">Select or drop one or more memories</span>
                             <p class="text-xs text-muted mt-1">.tmx, .xliff, .xlf, .sdlxliff, .csv</p>
                         </div>
-                        <input type="file" id="fileInput" accept=".tmx,.xliff,.xlf,.sdlxliff,.csv" class="hidden" />
+                        <input type="file" id="fileInput" multiple accept=".tmx,.xliff,.xlf,.sdlxliff,.csv" class="hidden" />
                     </label>
                     
-                    <div id="fileInfo" class="hidden flex items-center justify-between bg-surface-alt p-3 rounded-lg border border-default shadow-sm text-sm">
+                    <div id="fileInfo" class="hidden flex flex-wrap gap-2 items-center justify-between bg-surface-alt p-3 rounded-lg border border-default shadow-sm text-sm">
                         <div class="flex items-center gap-2 truncate">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-primary flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -26,9 +26,11 @@ export function renderSearchTab() {
                         </div>
                         <div class="flex items-center gap-3">
                             <span id="fileSize" class="text-xs text-muted font-medium"></span>
-                            <button type="button" id="changeFileBtn" class="text-xs font-semibold text-white bg-navy hover:bg-navy-dark px-3 py-1 rounded-md focus:outline-none transition">Change file</button>
+                            <button type="button" id="addMemoryBtn" class="text-sm font-semibold text-primary underline">Add memories</button>
+                            <button type="button" id="changeFileBtn" class="text-xs font-semibold text-white bg-navy hover:bg-navy-dark px-3 py-1 rounded-md focus:outline-none transition">Replace</button>
                         </div>
                     </div>
+                    <div id="memoryList" class="hidden text-sm space-y-2"></div>
                 </div>
             </div>
 
@@ -37,7 +39,7 @@ export function renderSearchTab() {
                 <button id="statsToggle" class="w-full flex items-center justify-between px-4 py-3 text-sm font-semibold hover:bg-surface-hover transition">
                     <span class="flex items-center gap-2">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
-                        File Statistics
+                        Translation Statistics
                     </span>
                     <svg id="statsChevron" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-faint transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
                 </button>
@@ -122,7 +124,7 @@ export function renderSearchTab() {
                             </div>
                         </div>
                         <!-- Find & Replace -->
-                        <div class="bg-surface rounded-lg p-3 border border-default mt-3">
+                        <div id="replacePanel" class="bg-surface rounded-lg p-3 border border-default mt-3">
                             <div class="flex flex-wrap gap-2 items-end">
                                 <div class="flex-1 min-w-[120px]">
                                     <label for="findReplaceFind" class="block text-xs text-muted mb-0.5">Find (target)</label>

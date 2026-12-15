@@ -1,4 +1,5 @@
 export const state = {
+    readerRows: null,
     tmxData: {
         units: [],
         sourceLanguage: '',

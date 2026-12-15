@@ -45,6 +45,10 @@ export function formatTmxDate(inputStr) {
 }
 
 export function loadSharedFile(parsedData, fileName, fileSize) {
+    state.readerRows = null;
+    els.memoryList.replaceChildren();
+    els.memoryList.classList.add('hidden');
+    els.replacePanel.classList.remove('hidden');
     state.tmxData = parsedData;
     state.metaEditorData = {
         units: parsedData.units,
