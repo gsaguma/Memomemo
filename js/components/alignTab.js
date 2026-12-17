@@ -126,15 +126,22 @@ export function renderAlignTab() {
 
         <button id="alignResume" class="hidden text-primary underline my-3">Resume current alignment</button>
         <!-- Section 2: Preview Grid (Full Width, hidden initially) -->
-        <div id="alignPreviewSection" class="hidden bg-surface rounded-lg p-4 shadow-md border border-default flex flex-col gap-4">
-            <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
+        <div id="alignPreviewSection" class="hidden bg-surface rounded-lg p-3 shadow-md border border-default flex flex-col gap-2">
+            <div class="al-topbar">
                 <h2 class="text-lg font-semibold flex items-center gap-2">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
                     </svg>
-                    <span id="alignTitle" class="break-all">Visual alignment</span>
+                    <span id="alignTitle" class="truncate">Visual alignment</span>
                 </h2>
-                <div class="flex flex-wrap gap-2 items-center">
+                <button type="button" id="alFileToggle" aria-controls="alFileActions" aria-expanded="false" class="text-sm font-medium text-primary rounded hover:bg-surface-hover px-2 py-1">File ▾</button>
+                <button id="alFullscreen" type="button" aria-pressed="false" class="flex items-center gap-1 text-sm font-medium text-primary rounded hover:bg-surface-hover px-2 py-1">
+                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/>
+                    </svg>
+                    <span>Full screen</span>
+                </button>
+                <div id="alFileActions" class="al-actions">
                     <button id="alignBackBtn" class="min-h-[40px] bg-surface-alt hover:bg-surface-hover text-body font-medium py-1.5 px-3 rounded shadow transition text-xs flex items-center gap-1 border border-default focus:outline-none focus:ring-2 focus:ring-primary">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
@@ -163,8 +170,8 @@ export function renderAlignTab() {
                 </div>
             </div>
 
-            <p class="text-sm text-muted">Drag between dots or select two opposite segments to link them. Click a line to remove it. Only linked groups are exported.</p>
-            <div class="al-tools">
+            <p class="al-help text-xs text-muted">Drag between dots or select two opposite segments to link them. Click a line to remove it. Only linked groups are exported.</p>
+            <div class="al-tools al-edit-tools">
                 <button id="alUndo">↶ Undo</button>
                 <button id="alRedo">↷ Redo</button>
                 <button id="alConfirm">Confirm links</button>
@@ -176,18 +183,16 @@ export function renderAlignTab() {
                 <button id="alPending">Next pending</button>
                 <button id="alClear">Remove all links</button>
             </div>
-            <div class="al-tools items-center">
+            <div class="al-tools al-search items-center">
                 <input id="alFind" type="search" placeholder="Find in both columns" aria-label="Find in both columns" class="min-w-0 flex-1 bg-surface rounded border border-default p-2 text-sm">
                 <button id="alPrev" aria-label="Previous match">↑</button>
                 <button id="alNext" aria-label="Next match">↓</button>
                 <span id="alMatches" role="status" class="text-xs text-muted"></span>
-            </div>
-            <div class="flex flex-wrap gap-3 text-xs items-center">
-                <label class="flex gap-1 items-center"><input type="checkbox" id="alSync"> Scroll together</label>
-                <span id="alLegend" class="al-auto">┄ Automatic</span>
-                <span class="al-ok">━ Confirmed</span>
-                <span class="al-wait">○ Pending</span>
-                <strong id="alSummary" class="ml-auto"></strong>
+                <label class="flex gap-1 items-center text-xs"><input type="checkbox" id="alSync"> Scroll together</label>
+                <span id="alLegend" class="al-auto text-xs">┄ Automatic</span>
+                <span class="al-ok text-xs">━ Confirmed</span>
+                <span class="al-wait text-xs">○ Pending</span>
+                <strong id="alSummary" class="ml-auto text-xs"></strong>
             </div>
             <div class="al-head text-sm font-semibold"><span id="alLeft"></span><span id="alRight"></span></div>
             <div id="alBoard">
@@ -195,7 +200,7 @@ export function renderAlignTab() {
                 <svg id="alLines" aria-label="Alignment connections"></svg>
                 <div id="alTarget" class="al-column custom-scrollbar"></div>
             </div>
-            <p id="alStatus" role="status" class="text-sm text-muted"></p>
+            <p id="alStatus" role="status" class="text-xs text-muted"></p>
             <dialog id="alDialog" class="bg-surface text-body rounded-lg p-5 m-auto shadow-xl">
                 <label for="alText" class="font-semibold">Edit segment</label>
                 <p id="alTagHint" class="hidden text-sm my-2">Keep the numbered inline tags in order. Split outside tag pairs.</p>

@@ -2,7 +2,7 @@
     --automatic: #2459b8;
     --confirmed: #08765a;
     --pending: #a34d08;
-    --gutter: clamp(56px, 14vw, 160px);
+    --gutter: clamp(56px, 12vw, 180px);
 }
 .dark #alignPreviewSection {
     --automatic: #93c5fd;
@@ -25,7 +25,8 @@
 #alBoard {
     display: grid;
     grid-template-columns: minmax(0,1fr) var(--gutter) minmax(0,1fr);
-    height: clamp(280px, 51vh, 660px);
+    height: max(280px, 75vh);
+    height: max(280px, 75dvh);
     background: var(--c-bg);
     border-radius: .6rem;
     border: 1px solid var(--border-default);
@@ -110,3 +111,63 @@
 .al-column { overflow-anchor: none; }
 .al-canvas { position: relative; }
 .al-canvas .al-segment { position: absolute; left: 0; margin-bottom: 0; }
+
+/* Widen only the working board, leaving uploads and the other tabs unchanged. */
+#mainContent > .container:has(#tabAlignContent:not(.hidden) #alignPreviewSection:not(.hidden)) {
+    width: 100%;
+    max-width: none;
+    padding-inline: 2.5%;
+}
+#alFileToggle { display: none; }
+.al-topbar { display: flex; align-items: center; gap: .5rem; }
+.al-topbar h2 { min-width: 0; flex: 1; }
+.al-topbar h2 svg, #alFullscreen { flex: none; }
+.al-actions { display: flex; align-items: center; gap: .375rem; }
+#alFileActions > * { min-height: 2rem; }
+.al-actions > div { padding: .125rem; }
+#alignPreviewSection > .al-tools { gap: .375rem; }
+#alignPreviewSection > .al-tools button { padding: .32rem .6rem; min-height: 2rem; }
+#alFind { padding: .3rem .6rem; max-width: 26rem; }
+.al-search label { margin-inline: .5rem; }
+#tabAlignContent.al-expanded {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: var(--bg-surface);
+    overflow: auto;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+body:has(.al-expanded:not(.hidden)) { overflow: hidden; }
+.al-expanded #alignPreviewSection { height: 100%; border: 0; border-radius: 0; padding: .5rem; gap: .25rem; }
+.al-expanded #alignPreviewSection > * { flex-shrink: 0; }
+.al-expanded .al-help { display: none; }
+.al-expanded #alStatus {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+.al-expanded #alBoard { flex: 1 0 180px; height: auto; }
+@media (max-width: 960px) {
+    .al-topbar { flex-wrap: wrap; }
+    .al-actions { width: 100%; flex-wrap: wrap; }
+    .al-expanded #alFileToggle { display: block; }
+    .al-expanded #alFileToggle[aria-expanded="false"] ~ .al-actions { display: none; }
+    #alFind { max-width: none; }
+    .al-search label { margin-inline: 0; }
+}
+@media (max-width: 640px), (max-height: 540px) {
+    #alignPreviewSection { --gutter: 44px; gap: .375rem; }
+    #alignPreviewSection .al-edit-tools {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: thin;
+    }
+    #alFileActions > * { flex: 1 1 45%; justify-content: center; padding-inline: .25rem; }
+    #alignExportFormat { min-width: 0; }
+    .al-edit-tools button { flex-shrink: 0; }
+    .al-search #alSummary { width: 100%; }
+    .al-search #alMatches:empty { display: none; }
+    .al-expanded .al-search > span:not(#alMatches) { display: none; }
+}

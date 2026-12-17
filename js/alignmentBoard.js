@@ -20,6 +20,7 @@ let selected, drag, draft, frame, incident, units;
 let views = {};
 
 export function clearBoard() {
+    exitExpanded();
     state.alignment = null;
     selected = drag = draft = incident = null;
     views = {};
@@ -42,6 +43,7 @@ export function openBoard(doc) {
         els.alignTargetText.value = doc.target.join('\n');
     }
     els.alignTitle.textContent = doc.tmx ? doc.tmx.name : 'Visual alignment';
+    els.alignTitle.title = els.alignTitle.textContent;
     els.alLegend.textContent = doc.tmx ? '┄ Original' : '┄ Automatic';
     els.alignExportFormat.value = 'tmx';
     resume();
@@ -338,7 +340,62 @@ function shiftTargets(delta) {
     change(linkChange(doc, removed, shifted));
 }
 
+function setExpanded(active) {
+    const panel = els.tabAlignContent;
+    panel.classList.toggle('al-expanded', active);
+    els.alFileToggle.setAttribute('aria-expanded', 'false');
+    const button = els.alFullscreen;
+    button.setAttribute('aria-pressed', String(active));
+    button.querySelector('span').textContent = active ? 'Exit full screen' : 'Full screen';
+    button.querySelector('path').setAttribute('d', active
+        ? 'M9 3v6H3m12-6v6h6M9 21v-6H3m12 6v-6h6'
+        : 'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6');
+    scheduleLines();
+}
+
+function exitExpanded() {
+    if (!els.tabAlignContent.classList.contains('al-expanded')) return;
+    setExpanded(false);
+    if (document.fullscreenElement === els.tabAlignContent) {
+        document.exitFullscreen().catch(() => {});
+    }
+}
+
+function initFullscreen() {
+    const panel = els.tabAlignContent;
+    els.alFileToggle.onclick = () => {
+        const open = els.alFileToggle.getAttribute('aria-expanded') === 'true';
+        els.alFileToggle.setAttribute('aria-expanded', String(!open));
+    };
+    els.alFullscreen.onclick = async () => {
+        if (panel.classList.contains('al-expanded')) return exitExpanded();
+        setExpanded(true);
+        // The fixed panel remains usable when native fullscreen is unavailable.
+        if (document.fullscreenEnabled) {
+            try {
+                await panel.requestFullscreen();
+            } catch {
+                return;
+            }
+        }
+    };
+    document.addEventListener('fullscreenchange', () => {
+        if (document.fullscreenElement !== panel) setExpanded(false);
+    });
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && !els.alDialog.open) exitExpanded();
+    });
+    // Back, opening in the reader and Alt+S can hide either container.
+    const observer = new MutationObserver(() => {
+        if (panel.classList.contains('hidden') || els.alignPreviewSection.classList.contains('hidden')) {
+            exitExpanded();
+        }
+    });
+    for (const element of [panel, els.alignPreviewSection]) observer.observe(element, { attributeFilter: ['class'] });
+}
+
 export function initBoard() {
+    initFullscreen();
     els.alFind.oninput = () => {
         select(null);
         search();
