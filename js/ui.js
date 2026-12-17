@@ -6,8 +6,7 @@ let _cachedRegex = null;
 
 const _elsCache = {};
 const _elsMap = {
-    mergeDropZone: 'mergeDropZoneContainer',
-    metaDropZone: 'metaDropZoneContainer'
+    mergeDropZone: 'mergeDropZoneContainer'
 };
 
 export const els = new Proxy({}, {
@@ -560,15 +559,9 @@ export function showMergeStatus(message, type) {
     els.mergeStatusContainer.classList.remove('hidden');
 }
 
-export function showMetaEditorStatus(message, type) {
-    els.metaEditorStatus.textContent = message;
-    els.metaEditorStatus.classList.remove('hidden');
-}
-
 export function updateTabUI(tab) {
     const tabs = {
         search: { btn: els.tabSearchBtn, content: els.tabSearchContent },
-        meta: { btn: els.tabMetaBtn, content: els.tabMetaContent },
         align: { btn: els.tabAlignBtn, content: els.tabAlignContent },
         stats: { btn: els.tabStatsBtn, content: els.tabStatsContent },
         merge: { btn: els.tabMergeBtn, content: els.tabMergeContent },

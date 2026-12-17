@@ -15,7 +15,7 @@ export function fromPairs(pairs, sourceLang = 'en', targetLang = 'es') {
 }
 
 // Each connected group becomes one bilingual unit, in document order.
-export function exportGroups(doc) {
+export function groupIndices(doc) {
     if (!doc) return [];
     const offset = doc.source.length;
     const parent = Array.from({ length: offset + doc.target.length }, (_, i) => i);
@@ -29,19 +29,30 @@ export function exportGroups(doc) {
     for (const link of doc.links) parent[root(link.target + offset)] = root(link.source);
     const groups = new Map();
     for (const side of ['source', 'target']) {
-        doc[side].forEach((text, i) => {
+        doc[side].forEach((_, i) => {
             const key = root(side === 'source' ? i : i + offset);
             if (!groups.has(key)) groups.set(key, { source: [], target: [] });
-            groups.get(key)[side].push(text);
+            groups.get(key)[side].push(i);
         });
     }
     return Array.from(groups.values())
-        .filter(g => g.source.length && g.target.length)
-        .map(g => ({ source: g.source.join(' '), target: g.target.join(' ') }));
+        .filter(g => g.source.length && g.target.length);
+}
+
+export function exportGroups(doc) {
+    return groupIndices(doc).map(group => ({
+        source: group.source.map(i => doc.source[i]).join(' '),
+        target: group.target.map(i => doc.target[i]).join(' ')
+    }));
 }
 
 // Split segments inherit links. Merging retains each distinct connection once.
 export function replaceSegments(doc, side, index, count, parts) {
+    if (doc.tmx) {
+        const origins = doc.tmx[side];
+        const rows = [...new Set(origins.slice(index, index + count).flat())];
+        origins.splice(index, count, ...parts.map(() => rows));
+    }
     doc[side].splice(index, count, ...parts);
     const links = new Map();
     for (const edge of doc.links) {

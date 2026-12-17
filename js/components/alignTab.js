@@ -3,6 +3,20 @@ export function renderAlignTab() {
         <!-- Section 1: Inputs (Initial State - occupies full width) -->
         <p id="alignError" role="alert" class="hidden text-sm text-red-700 dark:text-red-300 mb-3"></p>
         <div id="alignInputSection" class="flex flex-col gap-4">
+            <div class="al-tools" role="group" aria-label="Alignment mode">
+                <button id="alignDocsMode" aria-pressed="true">Align Documents</button>
+                <button id="alignTmxMode" aria-pressed="false">Realign TMX</button>
+            </div>
+            <div id="alignTmxPanel" class="hidden bg-surface p-5 rounded-lg border border-default shadow-sm">
+                <h2 class="font-semibold text-lg">Repair an existing memory</h2>
+                <p class="text-sm text-muted my-2">Start with the original links. Your edits are saved locally and exported as a separate copy.</p>
+                <label id="tmxDrop" class="block cursor-pointer border-2 border-dashed border-primary rounded-lg text-center py-8 hover:bg-surface-hover">
+                    <span class="block text-primary font-semibold">Choose or drop a TMX file</span>
+                    <span class="text-xs text-muted">Up to 20 MB</span>
+                    <input id="alignTmxFile" type="file" accept=".tmx" class="sr-only">
+                </label>
+            </div>
+            <div id="alignDocsPanel" class="flex flex-col gap-4">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <!-- Source Uploader Card -->
                 <div class="bg-surface rounded-lg p-4 shadow-md border border-default flex flex-col gap-3">
@@ -107,6 +121,7 @@ export function renderAlignTab() {
                     Start Alignment
                 </button>
             </div>
+            </div>
         </div>
 
         <button id="alignResume" class="hidden text-primary underline my-3">Resume current alignment</button>
@@ -117,7 +132,7 @@ export function renderAlignTab() {
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
                     </svg>
-                    Visual alignment
+                    <span id="alignTitle" class="break-all">Visual alignment</span>
                 </h2>
                 <div class="flex flex-wrap gap-2 items-center">
                     <button id="alignBackBtn" class="min-h-[40px] bg-surface-alt hover:bg-surface-hover text-body font-medium py-1.5 px-3 rounded shadow transition text-xs flex items-center gap-1 border border-default focus:outline-none focus:ring-2 focus:ring-primary">
@@ -151,16 +166,25 @@ export function renderAlignTab() {
             <p class="text-sm text-muted">Drag between dots or select two opposite segments to link them. Click a line to remove it. Only linked groups are exported.</p>
             <div class="al-tools">
                 <button id="alUndo">↶ Undo</button>
+                <button id="alRedo">↷ Redo</button>
                 <button id="alConfirm">Confirm links</button>
                 <button id="alUnlink">Unlink</button>
                 <button id="alEdit">Edit / split</button>
                 <button id="alMerge">Merge with next</button>
+                <button id="alUp" title="Move target links up from the selected translation">↑ Shift up</button>
+                <button id="alDown" title="Move target links down from the selected translation">↓ Shift down</button>
                 <button id="alPending">Next pending</button>
                 <button id="alClear">Remove all links</button>
             </div>
+            <div class="al-tools items-center">
+                <input id="alFind" type="search" placeholder="Find in both columns" aria-label="Find in both columns" class="min-w-0 flex-1 bg-surface rounded border border-default p-2 text-sm">
+                <button id="alPrev" aria-label="Previous match">↑</button>
+                <button id="alNext" aria-label="Next match">↓</button>
+                <span id="alMatches" role="status" class="text-xs text-muted"></span>
+            </div>
             <div class="flex flex-wrap gap-3 text-xs items-center">
                 <label class="flex gap-1 items-center"><input type="checkbox" id="alSync"> Scroll together</label>
-                <span class="al-auto">┄ Automatic</span>
+                <span id="alLegend" class="al-auto">┄ Automatic</span>
                 <span class="al-ok">━ Confirmed</span>
                 <span class="al-wait">○ Pending</span>
                 <strong id="alSummary" class="ml-auto"></strong>
@@ -174,6 +198,7 @@ export function renderAlignTab() {
             <p id="alStatus" role="status" class="text-sm text-muted"></p>
             <dialog id="alDialog" class="bg-surface text-body rounded-lg p-5 m-auto shadow-xl">
                 <label for="alText" class="font-semibold">Edit segment</label>
+                <p id="alTagHint" class="hidden text-sm my-2">Keep the numbered inline tags in order. Split outside tag pairs.</p>
                 <textarea id="alText" rows="5" class="block w-full my-3 p-3 border border-default rounded bg-surface-alt"></textarea>
                 <p class="text-sm text-muted mb-4">To split, place the cursor between two words. Both parts keep the original links.</p>
                 <div class="al-tools">

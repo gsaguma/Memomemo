@@ -7,7 +7,7 @@
 - **Multi-format**: TMX 1.4, XLIFF (XLF/SDLXLIFF), CSV (comma/semicolon/tab)
 - **Search & Edit**: Full-text + regex search, inline cell editing, source/target scope filters
 - **Statistics**: Live word counts, segment counts, averages, length histogram
-- **Metadata Editor**: Edit TMX header fields — author, tool, languages, dates, data type
+- **Metadata** — View file details alongside translation statistics.
 - **TM Merger**: Combine multiple TMs into one TMX with optional deduplication
 - **Alignment**: Gale-Church DP alignment of plain text, DOCX, PPTX with confidence scoring
 - **Quality Check (QA)**: 20 checks — duplicates, placeholders, tags, numbers, URLs, emails, spaces, length, punctuation, capitalization, dates, unicode, consistency, terminology glossary, grammar patterns, spell check (Typo.js + Hunspell dictionaries)
@@ -29,7 +29,7 @@ Then open `http://localhost:8080`. No build step required.
 | Tab | What it does |
 |---|---|
 | **Search & View** | Upload a TM to browse, filter, and edit segments inline |
-| **Edit Metadata** | Modify TMX header fields and export |
+| **Statistics & Metadata** | View combined or per-file statistics and read-only metadata |
 | **Merge TMs** | Stack multiple files, reorder, deduplicate, download merged TMX |
 | **Align Translations** | Load source + target docs (txt/docx/pptx), auto-align, review, export or inject into Search |
 | **QA Check** | Run 20 quality checks, review grouped results, delete offending TUs |

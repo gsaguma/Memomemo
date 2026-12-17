@@ -1,8 +1,9 @@
 import { state } from './state.js';
 import { idbSet, lsSet } from './db.js';
 import {
-    els, renderStats, updateResults, formatFileSize, updateTabUI
+    els, updateResults, updateTabUI
 } from './ui.js';
+import { renderOverview } from './metaController.js';
 
 export function debounce(func, wait) {
     let timeout;
@@ -26,23 +27,10 @@ export function savePreferences() {
 }
 
 export function switchTab(tab) {
+    if (tab === 'meta') tab = 'stats'; // Sessions saved before the tabs were combined.
     updateTabUI(tab);
-    if (tab === 'stats') renderStats(state.readerRows || state.tmxData.units);
+    if (tab === 'stats') renderOverview();
     lsSet('activeTab', tab);
-}
-
-export function formatTmxDate(inputStr) {
-    if (!inputStr) {
-        return new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-    }
-    if (/^\d{8}T\d{6}Z$/.test(inputStr)) {
-        return inputStr;
-    }
-    const timestamp = Date.parse(inputStr);
-    if (isNaN(timestamp)) {
-        return new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-    }
-    return new Date(timestamp).toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
 }
 
 export function loadSharedFile(parsedData, fileName, fileSize) {
@@ -51,10 +39,7 @@ export function loadSharedFile(parsedData, fileName, fileSize) {
     els.memoryList.classList.add('hidden');
     els.replacePanel.classList.remove('hidden');
     state.tmxData = parsedData;
-    state.metaEditorData = {
-        units: parsedData.units,
-        metadata: parsedData.metadata
-    };
+    els.realignReader.classList.toggle('hidden', !parsedData.tmxXml);
     state.filteredUnits = [...parsedData.units];
     state.currentPage = 1;
 
@@ -78,32 +63,8 @@ export function loadSharedFile(parsedData, fileName, fileSize) {
 
     updateResults(state);
 
-    els.metaFileText.textContent = 'File loaded!';
-    els.metaFileName.textContent = fileName;
-    els.metaFileSize.textContent = fileSize;
-
-    const metaDropZone = document.getElementById('metaDropZoneContainer');
-    if (metaDropZone) metaDropZone.classList.add('hidden');
-    els.metaFileStats.textContent = ` • ${parsedData.units.length} units`;
-
-    els.metaFileInfo.classList.remove('hidden');
-    els.metaEditorStatus.classList.add('hidden');
-    els.metadataCard.classList.remove('hidden');
-
-    els.metaAuthor.value = state.metaEditorData.metadata.creationid || '';
-    els.metaToolDisplay.textContent = state.metaEditorData.metadata.creationtool || 'MemoMemo';
-    els.metaToolVersion.value = state.metaEditorData.metadata.creationtoolversion || '';
-    els.metaCreationDate.value = state.metaEditorData.metadata.creationdate || '';
-    els.metaSrcLang.value = state.metaEditorData.metadata.srclang || '';
-    els.metaTgtLang.value = state.metaEditorData.metadata.adminlang || '';
-    els.metaDatatype.value = state.metaEditorData.metadata.datatype || '';
-    els.metaSegtype.value = state.metaEditorData.metadata.segtype || '';
-
     idbSet('tmxData', state.tmxData);
-    idbSet('metaEditorData', state.metaEditorData);
     lsSet('fileName', fileName);
     lsSet('fileSize', fileSize);
-    lsSet('metaFileName', fileName);
-    lsSet('metaFileSize', fileSize);
     savePreferences();
 }

@@ -5,6 +5,8 @@ import { alignTexts, extractTextFromDocx, extractTextFromPptx } from './aligner.
 import { els, showSessionBanner } from './ui.js';
 import { loadSharedFile, switchTab as sw } from './shared.js';
 
+import { parseTMXContent } from './parsers.js';
+import { importMemory, correctedXml, plainText } from './realignTmx.js';
 import { fromPairs, exportGroups } from './alignmentModel.js';
 import { initBoard, openBoard, clearBoard } from './alignmentBoard.js';
 
@@ -78,7 +80,75 @@ export function resetAlignment() {
     if (els.alignInputSection) els.alignInputSection.classList.remove('hidden');
 }
 
+function mode(tmx) {
+    els.alignDocsMode.setAttribute('aria-pressed', String(!tmx));
+    els.alignTmxMode.setAttribute('aria-pressed', String(tmx));
+    els.alignDocsPanel.classList.toggle('hidden', tmx);
+    els.alignTmxPanel.classList.toggle('hidden', !tmx);
+    els.alignError.classList.add('hidden');
+}
+
+function startMemory(data, name) {
+    const doc = importMemory(data, name);
+    if (state.alignment && !confirm('Replace your current alignment? Export any changes you want to keep first.')) return;
+    openBoard(doc);
+    sw('align');
+}
+
+async function loadMemory(file) {
+    if (!file) return;
+    try {
+        if (!/\.tmx$/i.test(file.name)) throw new Error('Choose a .tmx file.');
+        if (file.size > 20 * 1024 * 1024) throw new Error('File exceeds 20 MB.');
+        startMemory(parseTMXContent(await file.text()), file.name);
+    } catch (error) {
+        showAlignError('Could not open TMX.', error.message, '');
+    }
+}
+
+function correctedName() {
+    return state.alignment.tmx.name.replace(/\.tmx$/i, '') + '_realigned.tmx';
+}
+
+function confirmLinkedOnly() {
+    const doc = state.alignment;
+    const pending = doc.source.length + doc.target.length
+        - new Set(doc.links.map(l => l.source)).size - new Set(doc.links.map(l => l.target)).size;
+    return !pending || confirm(pending + ' unlinked segments will be excluded. Continue with linked groups only?');
+}
+
+function prepareCopy() {
+    const doc = state.alignment;
+    if (!confirmLinkedOnly()) return;
+    try {
+        return correctedXml(doc);
+    } catch (error) {
+        showAlignError('Cannot export TMX.', error.message, '');
+        els.alignError.scrollIntoView({ block: 'nearest' });
+    }
+}
+
 export function initAlignController() {
+    els.alignDocsMode.onclick = () => mode(false);
+    els.alignTmxMode.onclick = () => mode(true);
+    els.alignTmxFile.onchange = e => {
+        loadMemory(e.target.files[0]);
+        e.target.value = '';
+    };
+    els.tmxDrop.ondragover = e => e.preventDefault();
+    els.tmxDrop.ondrop = e => {
+        e.preventDefault();
+        loadMemory(e.dataTransfer.files[0]);
+    };
+    els.realignReader.onclick = () => {
+        try {
+            startMemory(state.tmxData, els.fileName.textContent);
+        } catch (error) {
+            sw('align');
+            mode(true);
+            showAlignError('Could not open TMX.', error.message, '');
+        }
+    };
     initBoard();
     if (els.tabAlignBtn) {
         els.tabAlignBtn.addEventListener('click', () => sw('align'));
@@ -192,6 +262,17 @@ export function initAlignController() {
             const validPairs = exportGroups(state.alignment);
             if (!validPairs.length) return;
 
+            if (state.alignment.tmx) {
+                const xml = prepareCopy();
+                if (!xml) return;
+                if ((state.tmxData.memories || state.tmxData.units.length) &&
+                    !confirm('Replace the memories currently open in Search & View with this corrected copy?')) return;
+                const data = parseTMXContent(xml);
+                data.realigned = true;
+                loadSharedFile(data, correctedName(), 'Dynamic');
+                sw('search');
+                return;
+            }
             const srcLang = state.alignment.sourceLang;
             const tgtLang = state.alignment.targetLang;
 
@@ -226,11 +307,23 @@ export function initAlignController() {
             if (!validPairs.length) return;
 
             const format = els.alignExportFormat?.value || 'tmx';
+            if (state.alignment.tmx && format !== 'tmx') {
+                if (!confirmLinkedOnly()) return;
+                for (const pair of validPairs) {
+                    pair.source = plainText(pair.source);
+                    pair.target = plainText(pair.target);
+                }
+            }
             let fileContent = "";
             let mimeType = "text/plain;charset=utf-8;";
             let fileExtension = "txt";
 
-            if (format === 'tmx') {
+            if (state.alignment.tmx && format === 'tmx') {
+                fileContent = prepareCopy();
+                if (!fileContent) return;
+                mimeType = 'text/xml;charset=utf-8;';
+                fileExtension = 'tmx';
+            } else if (format === 'tmx') {
                 fileContent = generateTMXXML(
                     validPairs.map(p => ({ source: p.source, target: p.target })),
                     {
@@ -270,7 +363,7 @@ export function initAlignController() {
             const blob = new Blob([fileContent], { type: mimeType });
             const link = document.createElement('a');
             link.href = URL.createObjectURL(blob);
-            link.setAttribute('download', `aligned_translation_memory.${fileExtension}`);
+            link.setAttribute('download', state.alignment.tmx && format === 'tmx' ? correctedName() : `aligned_translation_memory.${fileExtension}`);
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
@@ -280,6 +373,7 @@ export function initAlignController() {
 
     if (els.alignBackBtn) {
         els.alignBackBtn.addEventListener('click', () => {
+            mode(Boolean(state.alignment?.tmx));
             if (els.alignPreviewSection) els.alignPreviewSection.classList.add('hidden');
             if (els.alignInputSection) els.alignInputSection.classList.remove('hidden');
         });

@@ -1,95 +1,59 @@
-export function renderMetaTab() {
-    return `
-        <div class="flex flex-col gap-4">
-            <!-- Upload Card for Metadata Editor -->
-            <div class="bg-surface rounded-lg p-4 shadow-md border border-default">
-                <h2 class="text-lg font-semibold mb-3">Upload File to Edit Metadata</h2>
-                <div class="flex flex-col gap-3">
-                    <label for="metaFileInput" id="metaDropZoneContainer" class="block">
-                        <div class="border-2 border-dashed border-primary rounded-lg p-3 text-center cursor-pointer hover:bg-surface-hover transition font-medium flex items-center justify-center gap-3 md:flex-col md:gap-0 md:p-4">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-primary md:mb-1 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-                            </svg>
-                            <div>
-                                <span id="metaFileText" class="text-sm font-medium font-semibold">Select or drop file</span>
-                                <p class="text-xs text-muted mt-0.5">.tmx, .xliff, .xlf, .sdlxliff, .csv</p>
-                            </div>
-                        </div>
-                        <input type="file" id="metaFileInput" accept=".tmx,.xliff,.xlf,.sdlxliff,.csv" class="hidden" />
-                    </label>
-                    
-                    <div id="metaFileInfo" class="hidden flex items-center justify-between bg-surface-alt p-3 rounded-lg border border-default shadow-sm text-sm flex-wrap gap-2">
-                        <div class="flex items-center gap-2 truncate">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-primary flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                            </svg>
-                            <span id="metaFileName" class="font-medium truncate text-body max-w-[200px] md:max-w-[240px]"></span>
-                            <span id="metaFileStats" class="text-xs text-muted whitespace-nowrap"></span>
-                        </div>
-                        <div class="flex items-center gap-3">
-                            <span id="metaFileSize" class="text-xs text-muted font-medium"></span>
-                            <button type="button" id="changeMetaFileBtn" class="text-xs font-semibold text-white bg-navy hover:bg-navy-dark rounded px-2 py-1 focus:outline-none min-h-[44px] md:min-h-0">Change file</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
+const labels = {
+    creationid: 'Author', creationdate: 'Created', creationtool: 'Creation tool',
+    creationtoolversion: 'Tool version', datatype: 'Data type', segtype: 'Segment type',
+    srclang: 'Declared source', adminlang: 'Administration language',
+    changedate: 'Last changed', changeid: 'Changed by', 'o-tmf': 'Original format'
+};
 
-            <!-- Metadata Card: Spans full width when visible -->
-            <div id="metadataCard" class="hidden bg-surface rounded-lg p-4 shadow-md border border-default">
-                <h2 class="text-lg font-semibold mb-3 flex items-center gap-2 text-body">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                    </svg>
-                    Edit File Metadata
-                </h2>
-                
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm mb-4">
-                    <div>
-                        <label for="metaAuthor" class="block text-xs font-semibold text-muted uppercase">Author (creationid)</label>
-                        <input type="text" id="metaAuthor" placeholder="e.g. John Doe" class="w-full mt-1 px-3 py-2 md:py-1.5 rounded border border-default bg-surface text-sm focus:ring-1 focus:ring-primary focus:outline-none" />
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-muted uppercase">Creation Tool</label>
-                        <div id="metaToolDisplay" class="mt-2.5 font-semibold text-sm text-body">MemoMemo</div>
-                    </div>
-                    <div>
-                        <label for="metaToolVersion" class="block text-xs font-semibold text-muted uppercase">Tool Version</label>
-                        <input type="text" id="metaToolVersion" placeholder="e.g. 1.0" class="w-full mt-1 px-3 py-2 md:py-1.5 rounded border border-default bg-surface text-sm focus:ring-1 focus:ring-primary focus:outline-none" />
-                    </div>
-                    <div>
-                        <label for="metaCreationDate" class="block text-xs font-semibold text-muted uppercase">Creation Date (YYYYMMDDTHHMMSSZ)</label>
-                        <input type="text" id="metaCreationDate" placeholder="e.g. 20231024T143000Z" class="w-full mt-1 px-3 py-2 md:py-1.5 rounded border border-default bg-surface text-sm focus:ring-1 focus:ring-primary focus:outline-none" />
-                    </div>
-                    <div>
-                        <label for="metaSrcLang" class="block text-xs font-semibold text-muted uppercase">Source Language</label>
-                        <input type="text" id="metaSrcLang" placeholder="e.g. en-US" class="w-full mt-1 px-3 py-2 md:py-1.5 rounded border border-default bg-surface text-sm focus:ring-1 focus:ring-primary focus:outline-none" />
-                    </div>
-                    <div>
-                        <label for="metaTgtLang" class="block text-xs font-semibold text-muted uppercase">Target Language (adminlang)</label>
-                        <input type="text" id="metaTgtLang" placeholder="e.g. es-ES" class="w-full mt-1 px-3 py-2 md:py-1.5 rounded border border-default bg-surface text-sm focus:ring-1 focus:ring-primary focus:outline-none" />
-                    </div>
-                    <div>
-                        <label for="metaDatatype" class="block text-xs font-semibold text-muted uppercase">Datatype</label>
-                        <input type="text" id="metaDatatype" class="w-full mt-1 px-3 py-2 md:py-1.5 rounded border border-default bg-surface text-sm focus:ring-1 focus:ring-primary focus:outline-none" />
-                    </div>
-                    <div>
-                        <label for="metaSegtype" class="block text-xs font-semibold text-muted uppercase">Seg Type</label>
-                        <input type="text" id="metaSegtype" class="w-full mt-1 px-3 py-2 md:py-1.5 rounded border border-default bg-surface text-sm focus:ring-1 focus:ring-primary focus:outline-none" />
-                    </div>
-                </div>
-                
-                <button id="exportMetadataBtn" class="mt-2 w-full bg-primary hover:bg-opacity-90 text-white font-medium py-3 px-4 rounded shadow transition text-sm flex items-center justify-center gap-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                    </svg>
-                    Export &amp; Download TMX with Updated Metadata
-                </button>
-            </div>
+function field(list, label, value) {
+    if (!value) return;
+    const box = document.createElement('div');
+    const term = document.createElement('dt');
+    term.className = 'text-xs text-muted mb-1';
+    term.textContent = label;
+    const detail = document.createElement('dd');
+    detail.className = 'text-sm font-medium break-words';
+    detail.textContent = value;
+    box.append(term, detail);
+    list.append(box);
+}
 
-            <!-- Editor Error/Status message -->
-            <div id="metaEditorStatus" class="hidden bg-red-100 text-red-700 p-4 rounded-lg">
-                <!-- Message goes here -->
-            </div>
-        </div>
-    `;
+export function metadataDetails({ name, size, data }, expanded) {
+    const details = document.createElement('details');
+    details.open = expanded;
+    details.className = 'py-3';
+    const summary = document.createElement('summary');
+    summary.className = 'cursor-pointer font-medium text-primary break-all text-sm';
+    summary.textContent = [name, size, data.units.length + ' units'].filter(Boolean).join(' · ');
+    const list = document.createElement('dl');
+    list.className = 'grid grid-cols-2 md:grid-cols-4 gap-4 mt-4';
+    for (const side of ['source', 'target']) {
+        const codes = new Set();
+        for (const unit of data.units) {
+            const lang = unit[side + 'Lang'];
+            if (lang) codes.add(lang);
+            if (side === 'target') {
+                for (const variant of unit.targets || []) if (variant.lang) codes.add(variant.lang);
+            }
+        }
+        field(list, side === 'source' ? 'Source language' : 'Target language',
+            [...codes].join(', ') || data[side + 'Language'] || 'Unknown');
+    }
+    const legacy = !data.fileAttributes && /\.tmx$/i.test(name) && size !== 'Dynamic';
+    const attributes = data.fileAttributes ?? (legacy || size === 'Dynamic' ? data.metadata : {});
+    for (const [key, raw] of Object.entries(attributes)) {
+        if (['source-language', 'target-language', 'xmlns'].includes(key)) continue;
+        const value = /date$/.test(key) ? raw.replace(
+            /^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/, '$1-$2-$3 $4:$5:$6 UTC'
+        ) : raw;
+        field(list, Object.hasOwn(labels, key) ? labels[key] : key, value);
+    }
+    details.append(summary, list);
+    if (legacy) {
+        const note = document.createElement('p');
+        note.className = 'text-xs text-muted mt-3';
+        note.textContent = 'This older session may include default values. Reopen the file to see its original header.';
+        details.append(note);
+    }
+    return details;
 }

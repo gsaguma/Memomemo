@@ -3,7 +3,11 @@ import { els } from './ui.js';
 import { idbSet } from './db.js';
 import { replaceSegments, exportGroups } from './alignmentModel.js';
 
+import { validTags, plainText } from './realignTmx.js';
+
 const history = [];
+const future = [];
+let matches = [], matchIndex = -1;
 const sides = ['source', 'target'];
 const column = side => side === 'source' ? els.alSource : els.alTarget;
 const label = side => side === 'source' ? 'Source' : 'Target';
@@ -13,7 +17,8 @@ let selected, drag, pending = [], frame;
 export function clearBoard() {
     state.alignment = null;
     selected = drag = null;
-    history.length = 0;
+    history.length = future.length = 0;
+    els.alFind.value = '';
     els.alignResume.classList.add('hidden');
     for (const el of [els.alSource, els.alTarget, els.alLines]) el.replaceChildren();
 }
@@ -21,11 +26,15 @@ export function clearBoard() {
 export function openBoard(doc) {
     clearBoard();
     state.alignment = doc;
-    els.alignSourceLang.value = doc.sourceLang;
-    els.alignTargetLang.value = doc.targetLang;
-    els.alignSourceText.value = doc.source.join('\n');
-    els.alignTargetText.value = doc.target.join('\n');
-    els.alignResume.classList.remove('hidden');
+    if (!doc.tmx) {
+        els.alignSourceLang.value = doc.sourceLang;
+        els.alignTargetLang.value = doc.targetLang;
+        els.alignSourceText.value = doc.source.join('\n');
+        els.alignTargetText.value = doc.target.join('\n');
+    }
+    els.alignTitle.textContent = doc.tmx ? doc.tmx.name : 'Visual alignment';
+    els.alLegend.textContent = doc.tmx ? '┄ Original' : '┄ Automatic';
+    els.alignExportFormat.value = 'tmx';
     resume();
     render();
 }
@@ -40,7 +49,13 @@ function resume() {
 
 function change(action) {
     const doc = state.alignment;
-    history.push(structuredClone(doc));
+    future.length = 0;
+    // Share immutable XML and provenance across undo states.
+    history.push({
+        ...doc, source: doc.source.slice(), target: doc.target.slice(),
+        links: doc.links.map(link => ({ ...link })),
+        tmx: doc.tmx && { ...doc.tmx, source: doc.tmx.source.slice(), target: doc.tmx.target.slice() }
+    });
     if (history.length > 30) history.shift();
     action(doc);
     selected = null;
@@ -71,7 +86,7 @@ function render() {
             copy.className = 'al-copy';
             const number = document.createElement('small');
             number.className = style;
-            number.textContent = (i + 1) + (!total ? ' · Pending' : auto ? ' · Auto' : ' · ✓');
+            number.textContent = (i + 1) + (!total ? ' · Pending' : auto ? (doc.tmx ? ' · Original' : ' · Auto') : ' · ✓');
             const body = document.createElement('span');
             body.dir = 'auto';
             body.textContent = text;
@@ -89,7 +104,10 @@ function render() {
     const units = exportGroups(doc).length;
     els.alSummary.textContent = units + (units === 1 ? ' unit' : ' units') +
         ' · ' + doc.links.length + (doc.links.length === 1 ? ' link' : ' links') + ' · ' + pending.length + ' pending';
+    els.alignError.classList.add('hidden');
     els.alUndo.disabled = !history.length;
+    els.alRedo.disabled = !future.length;
+    search();
     els.alPending.disabled = !pending.length;
     els.alClear.disabled = els.alignDownloadBtn.disabled = els.alignOpenInAppBtn.disabled = !doc.links.length;
     select(null);
@@ -103,13 +121,18 @@ function select(item) {
     if (item) column(item.side).children[item.i].setAttribute('aria-pressed', 'true');
     const doc = state.alignment;
     const links = item ? doc.links.filter(l => l[item.side] === item.i) : [];
+    els.alUp.disabled = els.alDown.disabled = !item || item.side !== 'target';
+    if (item?.side === 'target') {
+        els.alUp.disabled = !doc.links.some(l => l.target >= item.i && l.source > 0);
+        els.alDown.disabled = !doc.links.some(l => l.target >= item.i && l.source + 1 < doc.source.length);
+    }
     els.alEdit.disabled = !item;
     els.alMerge.disabled = !item || item.i + 1 >= doc[item.side].length;
     els.alConfirm.disabled = !links.some(l => !l.confirmed);
     els.alUnlink.disabled = !links.length;
     els.alStatus.textContent = item
         ? label(item.side) + ' ' + (item.i + 1) + ' selected. Choose an opposite segment or use the toolbar.'
-        : 'Select a segment to edit, split, merge or confirm its links.';
+        : 'Select a translation to shift its links and those below it. Displaced segments stay pending.';
     scheduleLines();
 }
 
@@ -201,14 +224,69 @@ function edit(split) {
         els.alText.reportValidity();
         return;
     }
+    if (state.alignment.tmx && !validTags(state.alignment[side][i], parts)) {
+        els.alText.setCustomValidity('Preserve all numbered tags in order.');
+        els.alText.reportValidity();
+        return;
+    }
     els.alDialog.close();
     change(doc => replaceSegments(doc, side, i, 1, parts));
 }
 
+function search() {
+    matches = [];
+    matchIndex = -1;
+    const term = els.alFind.value.trim().toLowerCase();
+    for (const side of sides) {
+        state.alignment[side].forEach((text, i) => {
+            const value = state.alignment.tmx ? plainText(text) : text;
+            const match = term && value.toLowerCase().includes(term);
+            column(side).children[i].classList.toggle('al-match', Boolean(match));
+            if (match) matches.push({ side, i });
+        });
+    }
+    els.alNext.disabled = els.alPrev.disabled = !matches.length;
+    els.alMatches.textContent = term ? matches.length + ' found' : '';
+}
+
+function moveMatch(step) {
+    if (!matches.length) return;
+    matchIndex = matchIndex < 0 ? (step > 0 ? 0 : matches.length - 1)
+        : (matchIndex + step + matches.length) % matches.length;
+    const item = matches[matchIndex];
+    select(item);
+    column(item.side).children[item.i].scrollIntoView({ block: 'nearest' });
+    els.alMatches.textContent = (matchIndex + 1) + ' / ' + matches.length;
+}
+
+function shiftTargets(delta) {
+    const start = selected.i;
+    change(doc => {
+        // Move the selected translation and all following ones by one source row.
+        const shifted = doc.links.filter(l => l.target >= start)
+            .map(l => ({ ...l, source: l.source + delta, confirmed: true }))
+            .filter(l => l.source >= 0 && l.source < doc.source.length);
+        const occupied = new Set(shifted.map(l => l.source));
+        doc.links = doc.links.filter(l => l.target < start && !occupied.has(l.source)).concat(shifted);
+    });
+}
+
 export function initBoard() {
+    els.alFind.oninput = () => {
+        select(null);
+        search();
+    };
+    els.alFind.onkeydown = e => {
+        if (e.key === 'Enter') moveMatch(e.shiftKey ? -1 : 1);
+    };
+    els.alNext.onclick = () => moveMatch(1);
+    els.alPrev.onclick = () => moveMatch(-1);
+    els.alUp.onclick = () => shiftTargets(-1);
+    els.alDown.onclick = () => shiftTargets(1);
     els.alignResume.onclick = resume;
     els.alignBackBtn.addEventListener('click', () => {
         els.alignResume.classList.remove('hidden');
+        if (state.alignment.tmx) return;
         els.alignSourceText.value = state.alignment.source.join('\n');
         els.alignTargetText.value = state.alignment.target.join('\n');
     });
@@ -257,7 +335,13 @@ export function initBoard() {
         scheduleLines();
     };
     els.alUndo.onclick = () => {
+        future.push(state.alignment);
         state.alignment = history.pop();
+        render();
+    };
+    els.alRedo.onclick = () => {
+        history.push(state.alignment);
+        state.alignment = future.pop();
         render();
     };
     els.alConfirm.onclick = () => change(doc => {
@@ -279,9 +363,11 @@ export function initBoard() {
         const { side, i } = selected;
         replaceSegments(doc, side, i, 2, [doc[side][i] + ' ' + doc[side][i + 1]]);
     });
+    els.alText.oninput = () => els.alText.setCustomValidity('');
     els.alEdit.onclick = () => {
         els.alText.value = state.alignment[selected.side][selected.i];
         els.alText.setCustomValidity('');
+        els.alTagHint.classList.toggle('hidden', !state.alignment.tmx || !els.alText.value.includes('⟦'));
         els.alDialog.showModal();
         els.alText.focus();
     };

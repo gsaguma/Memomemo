@@ -106,10 +106,10 @@
     </script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" crossorigin="anonymous"></script>
 </head>
-<body class="bg-bg-body text-body min-h-screen flex flex-col font-sans transition-colors duration-200 pb-36 md:pb-0">
+<body class="bg-bg-body text-body min-h-screen flex flex-col font-sans transition-colors duration-200 pb-28 md:pb-0">
     <div id="mainContent">
         <div class="container mx-auto px-4 py-3 max-w-5xl">
-            <div class="flex items-center justify-center gap-2 mb-3 relative">
+            <div class="flex items-center justify-center gap-2 mb-1 relative">
                 <h1 class="text-2xl font-bold text-navy flex items-center gap-2">
                     <img src="media/memotmx.png" alt="Memo TMX Logo" class="h-6 w-auto object-contain" />
                     <span>Memo Memo</span>
@@ -124,34 +124,33 @@
                 </button>
             </div>
 
+            <p class="text-center text-xs text-slate-600 dark:text-slate-400 mb-4">
+                by <a href="https://www.linkedin.com/in/gsaguma" target="_blank" rel="noopener noreferrer"
+                      class="text-slate-600 dark:text-slate-400 hover:text-navy hover:underline underline-offset-4">Gabriel Saguma</a>
+            </p>
+
             <!-- Session Banner -->
             <div id="sessionBanner" class="hidden flex items-center justify-between gap-3 rounded-lg px-4 py-2.5 text-sm mb-4"></div>
 
             <!-- Tab Navigation -->
-            <div class="grid grid-cols-3 md:flex border-b border-default md:static fixed bottom-0 left-0 right-0 z-50 bg-surface border-t md:border-t-0 p-2 md:p-0 md:mb-6 mb-0 shadow-lg md:shadow-none justify-around md:justify-start">
+            <div class="grid grid-cols-5 md:flex border-b border-default md:static fixed bottom-0 left-0 right-0 z-50 bg-surface border-t md:border-t-0 p-2 md:p-0 md:mb-6 mb-0 shadow-lg md:shadow-none justify-around md:justify-start">
                 <button id="tabSearchBtn" aria-label="Search and View Translation Memory" class="flex-1 md:flex-initial py-1 md:py-2 px-1 lg:px-3 text-[10px] md:text-sm font-medium border-t-2 border-b-0 md:border-t-0 md:border-b-2 border-primary text-navy focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1 dark:focus:ring-offset-bg-alt rounded-t flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                     </svg>
                     Search & View
                 </button>
-                <button id="tabMetaBtn" aria-label="Edit Metadata" class="flex-1 md:flex-initial py-1 md:py-2 px-1 lg:px-3 text-[10px] md:text-sm font-medium border-t-2 border-b-0 md:border-t-0 md:border-b-2 border-transparent text-navy hover:text-navy-dark hover:border-default focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1 dark:focus:ring-offset-bg-alt rounded-t flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2">
+                <button id="tabStatsBtn" aria-label="Statistics &amp; Metadata" class="flex-1 md:flex-initial py-1 md:py-2 px-1 lg:px-3 text-[10px] md:text-sm font-medium border-t-2 border-b-0 md:border-t-0 md:border-b-2 border-transparent text-navy hover:text-navy-dark hover:border-default focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1 dark:focus:ring-offset-bg-alt rounded-t flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 20V10h4v10H4Zm6 0V4h4v16h-4Zm6 0v-7h4v7h-4Z" />
                     </svg>
-                    Edit Metadata
+                    Statistics &amp; Metadata
                 </button>
                 <button id="tabAlignBtn" aria-label="Align Translations (Beta)" class="flex-1 md:flex-initial py-1 md:py-2 px-1 lg:px-3 text-[10px] md:text-sm font-medium border-t-2 border-b-0 md:border-t-0 md:border-b-2 border-transparent text-navy hover:text-navy-dark hover:border-default focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1 dark:focus:ring-offset-bg-alt rounded-t flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
                     </svg>
                     Align Translations (Beta)
-                </button>
-                <button id="tabStatsBtn" aria-label="Translation Statistics" class="flex-1 md:flex-initial py-1 md:py-2 px-1 lg:px-3 text-[10px] md:text-sm font-medium border-t-2 border-b-0 md:border-t-0 md:border-b-2 border-transparent text-navy hover:text-navy-dark hover:border-default focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1 dark:focus:ring-offset-bg-alt rounded-t flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 20V10h4v10H4Zm6 0V4h4v16h-4Zm6 0v-7h4v7h-4Z" />
-                    </svg>
-                    Translation Statistics
                 </button>
                 <button id="tabMergeBtn" aria-label="Merge Translation Memories" class="flex-1 md:flex-initial py-1 md:py-2 px-1 lg:px-3 text-[10px] md:text-sm font-medium border-t-2 border-b-0 md:border-t-0 md:border-b-2 border-transparent text-navy hover:text-navy-dark hover:border-default focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1 dark:focus:ring-offset-bg-alt rounded-t flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -169,7 +168,6 @@
 
             <!-- Tab Contents (Injected Dynamically via Components) -->
             <div id="tabSearchContent"></div>
-            <div id="tabMetaContent" class="hidden"></div>
             <div id="tabAlignContent" class="hidden"></div>
             <div id="tabStatsContent" class="hidden"></div>
             <div id="tabMergeContent" class="hidden"></div>
@@ -178,11 +176,13 @@
     </div>
 
     <script type="module" src="js/main.js"></script>
-    <footer class="text-center py-4 text-sm text-muted">
-        <a href="https://www.linkedin.com/in/gsaguma" target="_blank" 
-           class="hover:text-primary transition-colors">
-           Created with ♥ by Gabriel Saguma
-        </a>
+    <footer class="mt-auto text-center py-4 px-2 text-sm text-slate-600 dark:text-slate-300">
+        <p>Created with <span class="text-red-600 dark:text-red-400">♥</span> by
+            <a href="https://www.linkedin.com/in/gsaguma" target="_blank" rel="noopener noreferrer" class="font-semibold text-navy hover:underline underline-offset-4">Gabriel Saguma</a>
+        </p>
+        <p class="mt-1">Have a suggestion?
+            <a href="https://www.linkedin.com/in/gsaguma" target="_blank" rel="noopener noreferrer" class="text-primary underline underline-offset-4">Contact me on LinkedIn</a>
+        </p>
     </footer>
 </body>
 </html>

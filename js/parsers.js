@@ -1,3 +1,8 @@
+// Keep original file attributes separate from defaults generated for export.
+function fileAttributes(element) {
+    return Object.fromEntries(Array.from(element?.attributes || [], attr => [attr.name, attr.value]));
+}
+
 // Parse TMX file content
 export function parseTMXContent(content) {
     // Parse XML
@@ -11,6 +16,7 @@ export function parseTMXContent(content) {
     }
     
     const parsedData = {
+        tmxXml: content,
         units: [],
         sourceLanguage: '',
         targetLanguage: '',
@@ -19,6 +25,7 @@ export function parseTMXContent(content) {
     
     // Extract metadata from header (use getElementsByTagName for namespace-agnostic query)
     const headerElement = xmlDoc.getElementsByTagName('header')[0];
+    parsedData.fileAttributes = fileAttributes(headerElement);
     parsedData.metadata = {
         creationtool: headerElement?.getAttribute('creationtool') || 'MemoMemo',
         creationtoolversion: headerElement?.getAttribute('creationtoolversion') || '1.0',
@@ -39,9 +46,14 @@ export function parseTMXContent(content) {
     }
     
     // Process each translation unit
-    const srclang = parsedData.metadata.srclang;
-    Array.from(tuElements).forEach(tu => {
+    const langOf = v => v.getAttribute('xml:lang') || v.getAttribute('lang') || '';
+    Array.from(tuElements).forEach((tu, tmxRow) => {
         const tuvs = tu.getElementsByTagName('tuv');
+        const preferred = (tu.getAttribute('srclang') || headerElement?.getAttribute('srclang') || '').toLowerCase();
+        const variants = Array.from(tuvs).filter(v => v.getElementsByTagName('seg').length);
+        const sourceVariant = variants.find(v => langOf(v).toLowerCase() === preferred)
+            || variants.find(v => langOf(v).toLowerCase().split('-')[0] === preferred.split('-')[0])
+            || variants[0];
         let sourceText = null;
         let targetText = null;
         let sourceLang = null;
@@ -49,13 +61,13 @@ export function parseTMXContent(content) {
         const targets = [];
 
         Array.from(tuvs).forEach(tuv => {
-            const lang = tuv.getAttribute('xml:lang') || tuv.getAttribute('lang');
+            const lang = langOf(tuv);
             const segElements = tuv.getElementsByTagName('seg');
             
             if (segElements.length > 0) {
                 const segText = segElements[0].textContent.trim();
                 
-                if (lang === srclang) {
+                if (tuv === sourceVariant) {
                     sourceText = segText;
                     sourceLang = lang;
                 } else {
@@ -79,6 +91,7 @@ export function parseTMXContent(content) {
 
         if (sourceText !== null && targetText !== null) {
             parsedData.units.push({
+                tmxRow,
                 source: sourceText,
                 target: targetText,
                 sourceLang,
@@ -121,6 +134,7 @@ export function parseXLIFFContent(content) {
     
     // Get file element to extract language info
     const fileElement = xmlDoc.querySelector('file');
+    parsedData.fileAttributes = fileAttributes(fileElement);
     if (fileElement) {
         parsedData.sourceLanguage = fileElement.getAttribute('source-language') || 'Unknown';
         parsedData.targetLanguage = fileElement.getAttribute('target-language') || 'Unknown';

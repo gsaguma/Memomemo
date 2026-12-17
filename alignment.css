@@ -97,3 +97,12 @@
 #alLines .al-auto .al-hit { stroke-dasharray: none; }
 #alignPreviewSection #alignOpenInAppBtn { background-color: #08765a; }
 #alignPreviewSection #alignOpenInAppBtn:hover { background-color: #075e4a; }
+
+#alignInputSection .al-tools [aria-pressed="true"] {
+    background: var(--color-primary);
+    color: var(--text-on-primary);
+}
+#tmxDrop:focus-within { outline: 2px solid var(--color-primary); }
+.al-segment.al-match { box-shadow: inset 0 -3px var(--c-warning); }
+#alFind { min-width: 9rem; }
+#alignTitle { overflow-wrap: anywhere; }

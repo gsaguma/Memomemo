@@ -24,8 +24,9 @@ export function renderSearchTab() {
                             <span id="fileName" class="font-medium truncate text-body max-w-[240px]"></span>
                             <span id="fileStats" class="text-xs text-muted whitespace-nowrap"></span>
                         </div>
-                        <div class="flex items-center gap-3">
+                        <div class="flex flex-wrap items-center gap-3">
                             <span id="fileSize" class="text-xs text-muted font-medium"></span>
+                            <button type="button" id="realignReader" class="hidden text-sm font-semibold text-primary underline">Realign in Aligner</button>
                             <button type="button" id="addMemoryBtn" class="text-sm font-semibold text-primary underline">Add memories</button>
                             <button type="button" id="changeFileBtn" class="text-xs font-semibold text-white bg-navy hover:bg-navy-dark px-3 py-1 rounded-md focus:outline-none transition">Replace</button>
                         </div>

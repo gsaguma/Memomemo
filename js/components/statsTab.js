@@ -1,8 +1,14 @@
 export function renderStatsTab() {
     return `
+        <div class="flex flex-wrap items-center gap-3 mb-4">
+            <label for="statsScope" class="text-sm font-semibold">Memory</label>
+            <select id="statsScope" class="min-w-0 flex-1 bg-surface text-body rounded-lg border border-default p-2 text-sm"></select>
+            <button id="statsLoad" type="button" class="bg-navy hover:bg-navy-dark text-white rounded-lg px-3 py-2 text-sm font-medium">Add memories</button>
+        </div>
+        <p id="statsMessage" role="status" class="text-sm text-muted mb-2"></p>
         <section class="bg-surface rounded-lg shadow-md border border-default overflow-hidden">
             <h2 class="text-lg font-semibold p-4">Translation Statistics</h2>
-            <p id="statsEmpty" class="px-4 pb-4 text-sm text-muted">Load one or more memories in Search &amp; View to see statistics.</p>
+            <p id="statsEmpty" class="px-4 pb-4 text-sm text-muted">Add a memory here or open one in Search &amp; View to see statistics and metadata.</p>
             <div id="statsPanel" class="hidden px-4 pb-4">
                 <!-- Metric cards row -->
                 <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
@@ -49,6 +55,10 @@ export function renderStatsTab() {
                     <div id="statHistogramLabels" class="flex gap-1 mt-1 text-xs text-faint"></div>
                 </div>
             </div>
+        </section>
+        <section id="statsMetadata" class="hidden bg-surface rounded-lg shadow-md border border-default mt-4 p-4">
+            <h2 class="text-lg font-semibold mb-2">Metadata</h2>
+            <div id="metadataFiles" class="divide-y divide-default"></div>
         </section>
     `;
 }

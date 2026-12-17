@@ -1,10 +1,12 @@
 import { state } from './state.js';
 import { lsGet, idbSet } from './db.js';
 import { parseFileContent } from './parsers.js';
+import { importMemory, correctedXml } from './realignTmx.js';
 import { generateTMXXML } from './exporter.js';
 import { els, showError, formatFileSize, updateResults } from './ui.js';
 import { loadSharedFile, savePreferences, debounce } from './shared.js';
 import { findAndReplace } from './findReplace.js';
+import { renderOverview } from './metaController.js';
 import { clearQaState } from './qaController.js';
 
 let appendFiles = false;
@@ -59,6 +61,8 @@ async function handleFileSelect() {
     }
     appendFiles = false;
     loading = true;
+    els.statsLoad.disabled = true;
+    els.statsMessage.textContent = 'Loading memories…';
     els.loadingIndicator.classList.remove('hidden');
     els.fileInput.disabled = els.addMemoryBtn.disabled = els.changeFileBtn.disabled = true;
     const added = [];
@@ -76,6 +80,9 @@ async function handleFileSelect() {
         if (errors.length) showError('Could not load some files', errors.join(' • '), 'Check the file format and size (20 MB per file).');
     } finally {
         loading = false;
+        els.statsLoad.disabled = false;
+        if (!els.tabStatsContent.classList.contains('hidden')) renderOverview();
+        els.statsMessage.textContent = errors.join(' • ');
         els.fileInput.disabled = els.addMemoryBtn.disabled = els.changeFileBtn.disabled = false;
         els.loadingIndicator.classList.add('hidden');
     }
@@ -88,6 +95,7 @@ export function showMemories(memories, persist = true) {
     } else {
         // Keep single-file operations isolated from the read-only search results.
         state.tmxData = { memories, units: [] };
+        els.realignReader.classList.toggle('hidden', true);
         state.readerRows = memories.flatMap(({ name, data }) => data.units.map(unit => ({
             source: unit.source, target: unit.target, memoryName: name,
             sourceLang: unit.sourceLang || data.sourceLanguage || '--',
@@ -232,7 +240,15 @@ export function initSearchController() {
     if (els.downloadUpdatedTmxBtn) {
         els.downloadUpdatedTmxBtn.addEventListener('click', () => {
             if (!state.tmxData.units.length) return;
-            const tmxXml = generateTMXXML(state.tmxData.units, state.tmxData.metadata);
+            let tmxXml;
+            try {
+                tmxXml = state.tmxData.realigned
+                    ? correctedXml(importMemory(state.tmxData, els.fileName.textContent))
+                    : generateTMXXML(state.tmxData.units, state.tmxData.metadata);
+            } catch (error) {
+                showError('Cannot export TMX', error.message, '');
+                return;
+            }
             const blob = new Blob([tmxXml], { type: 'text/xml;charset=utf-8;' });
             const link = document.createElement('a');
             const originalName = lsGet('fileName') || 'updated_translation_memory.tmx';

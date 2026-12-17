@@ -9,10 +9,6 @@ export const state = {
     filteredUnits: [],
     currentPage: 1,
     mergeFiles: [],
-    metaEditorData: {
-        units: [],
-        metadata: {}
-    },
     itemsPerPage: 30,
     alignment: null,
     qaIssues: [],
