@@ -1,7 +1,8 @@
 import { state } from './state.js';
 import { els } from './ui.js';
 import { idbSet } from './db.js';
-import { replaceSegments, exportGroups } from './alignmentModel.js';
+import { SegmentColumn } from './segmentColumn.js';
+import { linkChange, segmentChange, applyChange, countGroups } from './alignmentModel.js';
 
 import { validTags, plainText } from './realignTmx.js';
 
@@ -12,11 +13,19 @@ const sides = ['source', 'target'];
 const column = side => side === 'source' ? els.alSource : els.alTarget;
 const label = side => side === 'source' ? 'Source' : 'Target';
 const svg = tag => document.createElementNS('http://www.w3.org/2000/svg', tag);
-let selected, drag, pending = [], frame;
+const lines = new Map();
+const synced = new WeakMap();
+const highlights = { source: new Set(), target: new Set() };
+let selected, drag, draft, frame, incident, units;
+let views = {};
 
 export function clearBoard() {
     state.alignment = null;
-    selected = drag = null;
+    selected = drag = draft = incident = null;
+    views = {};
+    lines.clear();
+    matches = [];
+    for (const side of sides) highlights[side].clear();
     history.length = future.length = 0;
     els.alFind.value = '';
     els.alignResume.classList.add('hidden');
@@ -36,7 +45,11 @@ export function openBoard(doc) {
     els.alLegend.textContent = doc.tmx ? '┄ Original' : '┄ Automatic';
     els.alignExportFormat.value = 'tmx';
     resume();
-    render();
+    for (const side of sides) {
+        views[side] = new SegmentColumn(column(side), side, doc[side].length, updateRow);
+    }
+    indexLinks();
+    refresh();
 }
 
 function resume() {
@@ -47,80 +60,100 @@ function resume() {
     scheduleLines();
 }
 
-function change(action) {
-    const doc = state.alignment;
+function change(op) {
+    if (!op.side && !op.before.length && !op.after.length) return;
     future.length = 0;
-    // Share immutable XML and provenance across undo states.
-    history.push({
-        ...doc, source: doc.source.slice(), target: doc.target.slice(),
-        links: doc.links.map(link => ({ ...link })),
-        tmx: doc.tmx && { ...doc.tmx, source: doc.tmx.source.slice(), target: doc.tmx.target.slice() }
-    });
+    history.push(op);
     if (history.length > 30) history.shift();
-    action(doc);
-    selected = null;
-    render();
+    apply(op);
 }
 
-function render() {
+function apply(op, reverse = false) {
     const doc = state.alignment;
-    pending = [];
-    for (const side of sides) {
-        const counts = doc[side].map(() => ({ total: 0, auto: 0 }));
-        for (const link of doc.links) {
-            counts[link[side]].total++;
-            if (!link.confirmed) counts[link[side]].auto++;
-        }
-        const rows = document.createDocumentFragment();
-        doc[side].forEach((text, i) => {
-            const { total, auto } = counts[i];
-            if (!total) pending.push({ side, i });
-            const style = !total ? 'al-wait' : auto ? 'al-auto' : 'al-ok';
-            const row = document.createElement('button');
-            row.type = 'button';
-            row.className = 'al-segment';
-            row.dataset.side = side;
-            row.dataset.index = i;
-            row.setAttribute('aria-pressed', 'false');
-            const copy = document.createElement('span');
-            copy.className = 'al-copy';
-            const number = document.createElement('small');
-            number.className = style;
-            number.textContent = (i + 1) + (!total ? ' · Pending' : auto ? (doc.tmx ? ' · Original' : ' · Auto') : ' · ✓');
-            const body = document.createElement('span');
-            body.dir = 'auto';
-            body.textContent = text;
-            copy.append(number, body);
-            const dot = document.createElement('span');
-            dot.className = 'al-dot ' + style;
-            dot.title = 'Drag to connect';
-            row.append(copy, dot);
-            rows.append(row);
-        });
-        column(side).replaceChildren(rows);
-        const heading = side === 'source' ? els.alLeft : els.alRight;
-        heading.textContent = label(side) + ' · ' + doc[side + 'Lang'] + ' (' + doc[side].length + ')';
+    applyChange(doc, op, reverse);
+    const removed = reverse ? op.after : op.before;
+    const added = reverse ? op.before : op.after;
+    if (op.side && op.oldText.length !== op.newText.length) {
+        views[op.side].splice(op.index, (reverse ? op.newText : op.oldText).length,
+            (reverse ? op.oldText : op.newText).length);
+        indexLinks();
+    } else {
+        for (const edge of removed) indexLink(edge.link, false);
+        for (const edge of added) indexLink(edge.link, true);
     }
-    const units = exportGroups(doc).length;
-    els.alSummary.textContent = units + (units === 1 ? ' unit' : ' units') +
-        ' · ' + doc.links.length + (doc.links.length === 1 ? ' link' : ' links') + ' · ' + pending.length + ' pending';
+    refresh(op);
+}
+
+// Store incident links by endpoint so scrolling only visits visible connections.
+function indexLink(link, add) {
+    for (const side of sides) {
+        const i = link[side];
+        const other = side === 'source' ? link.target : link.source;
+        const index = incident[side];
+        if (add) {
+            if (!index.has(i)) index.set(i, new Map());
+            index.get(i).set(other, link);
+        } else {
+            const links = index.get(i);
+            links.delete(other);
+            if (!links.size) index.delete(i);
+        }
+    }
+}
+
+function indexLinks() {
+    incident = { source: new Map(), target: new Map() };
+    for (const link of state.alignment.links) indexLink(link, true);
+}
+
+function updateRow(row, side, i) {
+    const doc = state.alignment;
+    const links = incident[side].get(i);
+    const auto = links && [...links.values()].some(l => !l.confirmed);
+    const style = !links ? 'al-wait' : auto ? 'al-auto' : 'al-ok';
+    const copy = row.firstElementChild;
+    const number = copy.firstElementChild;
+    if (number.className !== style) {
+        number.className = style;
+        number.textContent = (i + 1) + (!links ? ' · Pending' : auto ? (doc.tmx ? ' · Original' : ' · Auto') : ' · ✓');
+        row.lastElementChild.className = 'al-dot ' + style;
+    }
+    const body = copy.lastElementChild;
+    if (body.textContent !== doc[side][i]) body.textContent = doc[side][i];
+    const pressed = String(selected?.side === side && selected.i === i);
+    if (row.getAttribute('aria-pressed') !== pressed) row.setAttribute('aria-pressed', pressed);
+    row.classList.toggle('al-match', highlights[side].has(i));
+}
+
+function refresh(op) {
+    const doc = state.alignment;
+    const pending = doc.source.length + doc.target.length - incident.source.size - incident.target.size;
+    if (!op || op.side) {
+        for (const side of sides) {
+            const heading = side === 'source' ? els.alLeft : els.alRight;
+            const value = label(side) + ' · ' + doc[side + 'Lang'] + ' (' + doc[side].length + ')';
+            if (heading.textContent !== value) heading.textContent = value;
+        }
+        search();
+    }
+    if (!op || !op.confirmOnly) units = countGroups(doc);
+    const summary = units + (units === 1 ? ' unit' : ' units') +
+        ' · ' + doc.links.length + (doc.links.length === 1 ? ' link' : ' links') + ' · ' + pending + ' pending';
+    if (els.alSummary.textContent !== summary) els.alSummary.textContent = summary;
     els.alignError.classList.add('hidden');
     els.alUndo.disabled = !history.length;
     els.alRedo.disabled = !future.length;
-    search();
-    els.alPending.disabled = !pending.length;
+    els.alPending.disabled = !pending;
     els.alClear.disabled = els.alignDownloadBtn.disabled = els.alignOpenInAppBtn.disabled = !doc.links.length;
     select(null);
+    for (const side of sides) views[side].paint();
     idbSet('alignedPairs', doc);
 }
 
 function select(item) {
     selected = item;
-    const old = els.alBoard.querySelector('[aria-pressed="true"]');
-    if (old) old.setAttribute('aria-pressed', 'false');
-    if (item) column(item.side).children[item.i].setAttribute('aria-pressed', 'true');
     const doc = state.alignment;
-    const links = item ? doc.links.filter(l => l[item.side] === item.i) : [];
+    const links = item ? [...(incident[item.side].get(item.i)?.values() || [])] : [];
     els.alUp.disabled = els.alDown.disabled = !item || item.side !== 'target';
     if (item?.side === 'target') {
         els.alUp.disabled = !doc.links.some(l => l.target >= item.i && l.source > 0);
@@ -136,14 +169,20 @@ function select(item) {
     scheduleLines();
 }
 
+function confirmLinks(links) {
+    const unconfirmed = links.filter(link => !link.confirmed);
+    if (!unconfirmed.length) return select(null);
+    const { before } = linkChange(state.alignment, unconfirmed, []);
+    const after = before.map(({ i, link }) => ({ i, link: { ...link, confirmed: true } }));
+    change({ before, after, confirmOnly: true });
+}
+
 function connect(a, b) {
     const source = a.side === 'source' ? a.i : b.i;
     const target = a.side === 'target' ? a.i : b.i;
-    change(doc => {
-        const link = doc.links.find(l => l.source === source && l.target === target);
-        if (link) link.confirmed = true;
-        else doc.links.push({ source, target, confirmed: true });
-    });
+    const existing = incident.source.get(source)?.get(target);
+    if (existing) confirmLinks([existing]);
+    else change(linkChange(state.alignment, [], [{ source, target, confirmed: true }]));
 }
 
 function scheduleLines() {
@@ -155,52 +194,79 @@ function curve(x1, y1, x2, y2) {
     return 'M' + x1 + ' ' + y1 + ' C' + mid + ' ' + y1 + ' ' + mid + ' ' + y2 + ' ' + x2 + ' ' + y2;
 }
 
+function createLine(link) {
+    const group = svg('g');
+    const title = svg('title');
+    title.textContent = 'Remove link ' + (link.source + 1) + ' → ' + (link.target + 1);
+    group.setAttribute('role', 'button');
+    group.setAttribute('aria-label', title.textContent);
+    group.setAttribute('tabindex', '0');
+    const hit = svg('path');
+    hit.classList.add('al-hit');
+    group.append(svg('path'), hit, title);
+    const remove = () => {
+        const current = incident.source.get(link.source)?.get(link.target);
+        if (current) change(linkChange(state.alignment, [current], []));
+    };
+    group.onclick = remove;
+    group.onkeydown = e => {
+        if (['Enter', ' ', 'Delete'].includes(e.key)) {
+            e.preventDefault();
+            remove();
+        }
+    };
+    els.alLines.append(group);
+    return group;
+}
+
 function drawLines() {
     frame = null;
     const rect = els.alLines.getBoundingClientRect();
     if (!rect.width || !state.alignment) return;
-    const centers = {};
+    const visible = new Set();
     for (const side of sides) {
-        centers[side] = Array.from(column(side).children, row => {
-            const r = row.getBoundingClientRect();
-            return r.top + r.height / 2 - rect.top;
-        });
+        const el = column(side);
+        const wasSynced = synced.get(el) === el.scrollTop;
+        views[side].paint();
+        if (wasSynced) synced.set(el, el.scrollTop);
+        for (const i of views[side].rows.keys()) {
+            const y = views[side].center(i);
+            if (y < 0 || y > rect.height) continue;
+            const links = incident[side].get(i);
+            if (links) for (const link of links.values()) visible.add(link);
+        }
     }
-    const fragment = document.createDocumentFragment();
-    for (const link of state.alignment.links) {
-        const a = centers.source[link.source], b = centers.target[link.target];
-        if (Math.max(a, b) < 0 || Math.min(a, b) > rect.height) continue;
-        const group = svg('g');
-        group.classList.add(link.confirmed ? 'al-ok' : 'al-auto');
-        if (selected && link[selected.side] === selected.i) group.classList.add('al-active');
-        const title = svg('title');
-        title.textContent = 'Remove link ' + (link.source + 1) + ' → ' + (link.target + 1);
-        group.setAttribute('role', 'button');
-        group.setAttribute('aria-label', title.textContent);
-        group.setAttribute('tabindex', '0');
-        const path = svg('path');
-        path.setAttribute('d', curve(0, a, rect.width, b));
-        const hit = path.cloneNode();
-        hit.classList.add('al-hit');
-        group.append(path, hit, title);
-        const remove = () => change(doc => doc.links.splice(doc.links.indexOf(link), 1));
-        group.onclick = remove;
-        group.onkeydown = e => {
-            if (['Enter', ' ', 'Delete'].includes(e.key)) {
-                e.preventDefault();
-                remove();
-            }
-        };
-        fragment.append(group);
+    const stale = new Set(lines.keys());
+    for (const link of visible) {
+        const key = link.source + ':' + link.target;
+        stale.delete(key);
+        const group = lines.get(key) || createLine(link);
+        lines.set(key, group);
+        const active = selected && link[selected.side] === selected.i;
+        const style = (link.confirmed ? 'al-ok' : 'al-auto') + (active ? ' al-active' : '');
+        if (group.getAttribute('class') !== style) group.setAttribute('class', style);
+        const d = curve(0, views.source.center(link.source), rect.width, views.target.center(link.target));
+        if (group.firstChild.getAttribute('d') !== d) {
+            group.firstChild.setAttribute('d', d);
+            group.children[1].setAttribute('d', d);
+        }
+    }
+    for (const key of stale) {
+        lines.get(key).remove();
+        lines.delete(key);
     }
     if (drag) {
-        const draft = svg('path');
-        draft.classList.add('al-draft');
+        if (!draft) {
+            draft = svg('path');
+            draft.classList.add('al-draft');
+            els.alLines.append(draft);
+        }
         draft.setAttribute('d', curve(drag.side === 'source' ? 0 : rect.width,
-            centers[drag.side][drag.i], drag.x - rect.left, drag.y - rect.top));
-        fragment.append(draft);
+            views[drag.side].center(drag.i), drag.x - rect.left, drag.y - rect.top));
+    } else if (draft) {
+        draft.remove();
+        draft = null;
     }
-    els.alLines.replaceChildren(fragment);
 }
 
 function segment(el) {
@@ -230,7 +296,7 @@ function edit(split) {
         return;
     }
     els.alDialog.close();
-    change(doc => replaceSegments(doc, side, i, 1, parts));
+    change(segmentChange(state.alignment, side, i, 1, parts));
 }
 
 function search() {
@@ -238,10 +304,12 @@ function search() {
     matchIndex = -1;
     const term = els.alFind.value.trim().toLowerCase();
     for (const side of sides) {
+        highlights[side].clear();
+        if (!term) continue;
         state.alignment[side].forEach((text, i) => {
             const value = state.alignment.tmx ? plainText(text) : text;
             const match = term && value.toLowerCase().includes(term);
-            column(side).children[i].classList.toggle('al-match', Boolean(match));
+            if (match) highlights[side].add(i);
             if (match) matches.push({ side, i });
         });
     }
@@ -255,20 +323,19 @@ function moveMatch(step) {
         : (matchIndex + step + matches.length) % matches.length;
     const item = matches[matchIndex];
     select(item);
-    column(item.side).children[item.i].scrollIntoView({ block: 'nearest' });
+    views[item.side].reveal(item.i);
     els.alMatches.textContent = (matchIndex + 1) + ' / ' + matches.length;
 }
 
 function shiftTargets(delta) {
     const start = selected.i;
-    change(doc => {
-        // Move the selected translation and all following ones by one source row.
-        const shifted = doc.links.filter(l => l.target >= start)
-            .map(l => ({ ...l, source: l.source + delta, confirmed: true }))
-            .filter(l => l.source >= 0 && l.source < doc.source.length);
-        const occupied = new Set(shifted.map(l => l.source));
-        doc.links = doc.links.filter(l => l.target < start && !occupied.has(l.source)).concat(shifted);
-    });
+    const doc = state.alignment;
+    const shifted = doc.links.filter(l => l.target >= start)
+        .map(l => ({ ...l, source: l.source + delta, confirmed: true }))
+        .filter(l => l.source >= 0 && l.source < doc.source.length);
+    const occupied = new Set(shifted.map(l => l.source));
+    const removed = doc.links.filter(l => l.target >= start || occupied.has(l.source));
+    change(linkChange(doc, removed, shifted));
 }
 
 export function initBoard() {
@@ -291,7 +358,6 @@ export function initBoard() {
         els.alignTargetText.value = state.alignment.target.join('\n');
     });
     const board = els.alBoard;
-    const synced = new WeakMap();
     for (const side of sides) {
         const here = column(side);
         const other = column(side === 'source' ? 'target' : 'source');
@@ -300,8 +366,8 @@ export function initBoard() {
             const previous = synced.get(here);
             synced.delete(here);
             if (!els.alSync.checked || here.scrollTop === previous) return;
-            const fraction = here.scrollTop / Math.max(1, here.scrollHeight - here.clientHeight);
-            other.scrollTop = fraction * (other.scrollHeight - other.clientHeight);
+            if (!views[side]) return;
+            views[side === 'source' ? 'target' : 'source'].syncFrom(views[side]);
             synced.set(other, other.scrollTop);
         };
     }
@@ -311,6 +377,12 @@ export function initBoard() {
     };
     board.onkeydown = e => {
         if (e.key === 'Escape') select(null);
+        const item = segment(e.target);
+        if (!item || !['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return;
+        e.preventDefault();
+        const last = state.alignment[item.side].length - 1;
+        const index = { ArrowUp: item.i - 1, ArrowDown: item.i + 1, Home: 0, End: last }[e.key];
+        views[item.side].reveal(Math.min(last, Math.max(0, index))).focus({ preventScroll: true });
     };
     board.onpointerdown = e => {
         if (!e.target.closest('.al-dot') || e.button !== 0 || drag) return;
@@ -335,34 +407,39 @@ export function initBoard() {
         scheduleLines();
     };
     els.alUndo.onclick = () => {
-        future.push(state.alignment);
-        state.alignment = history.pop();
-        render();
+        const op = history.pop();
+        future.push(op);
+        apply(op, true);
     };
     els.alRedo.onclick = () => {
-        history.push(state.alignment);
-        state.alignment = future.pop();
-        render();
+        const op = future.pop();
+        history.push(op);
+        apply(op);
     };
-    els.alConfirm.onclick = () => change(doc => {
-        for (const link of doc.links) if (link[selected.side] === selected.i) link.confirmed = true;
-    });
-    els.alUnlink.onclick = () => change(doc => {
-        doc.links = doc.links.filter(l => l[selected.side] !== selected.i);
-    });
-    els.alClear.onclick = () => change(doc => { doc.links = []; });
+    els.alConfirm.onclick = () => confirmLinks([...incident[selected.side].get(selected.i).values()]);
+    els.alUnlink.onclick = () => {
+        change(linkChange(state.alignment, incident[selected.side].get(selected.i).values(), []));
+    };
+    els.alClear.onclick = () => change(linkChange(state.alignment, state.alignment.links, []));
     els.alPending.onclick = () => {
-        const index = pending.findIndex(p => p.side === selected?.side && p.i === selected.i);
-        const item = pending[(index + 1) % pending.length];
-        select(item);
-        const row = column(item.side).children[item.i];
-        row.scrollIntoView({ block: 'nearest' });
-        row.focus({ preventScroll: true });
+        const { source, target } = state.alignment;
+        const length = source.length + target.length;
+        const start = selected ? selected.i + (selected.side === 'target' ? source.length : 0) : -1;
+        for (let step = 1; step <= length; step++) {
+            const pos = (start + step) % length;
+            const side = pos < source.length ? 'source' : 'target';
+            const i = side === 'source' ? pos : pos - source.length;
+            if (incident[side].has(i)) continue;
+            select({ side, i });
+            views[side].reveal(i).focus({ preventScroll: true });
+            break;
+        }
     };
-    els.alMerge.onclick = () => change(doc => {
+    els.alMerge.onclick = () => {
         const { side, i } = selected;
-        replaceSegments(doc, side, i, 2, [doc[side][i] + ' ' + doc[side][i + 1]]);
-    });
+        const doc = state.alignment;
+        change(segmentChange(doc, side, i, 2, [doc[side][i] + ' ' + doc[side][i + 1]]));
+    };
     els.alText.oninput = () => els.alText.setCustomValidity('');
     els.alEdit.onclick = () => {
         els.alText.value = state.alignment[selected.side][selected.i];
